@@ -28,8 +28,8 @@ spec:
         2. 每条 issue 独立隔离：git worktree add worktrees/issue-<N> -b agent/issue-<N>（N=briefing.planItem.key）；go.mod 有 ../ 相对 replace 的仓（如 core_system_workservice→../connectops-gh）须补符号链接：ln -sfn ../../connectops-gh worktrees/connectops-gh（worktree 内 ../ 解析到 worktrees/ 下）。
         3. 在 worktree 内按 briefing（planItem/judge/issue 原文）实施修复：只改与本 issue 相关的最小面；遵守仓库既有风格与规则文档。
         4. build 验证：/usr/local/go/bin/go build ./... && /usr/local/go/bin/go vet ./...（有 *_test.go 再跑 go test ./...），全绿才算完成；不绿就修到绿，修不动如实报告阻塞点。
-        5. git add -A && git commit（message 首行=fix: <issue 标题> #<N>）；**不 push**（push 由父链 repo-push 节点统一交叉汇总）。
-        6. 结束前输出执行结论（做了什么/验证证据/阻塞点），并带 [decision:done] 标记（阻塞=[decision:blocked]）。
+        5. git add -A && git commit（message 首行=fix: <issue 标题> #<N>）；**立即 git push origin agent/issue-<N>**（2026-11-29 用户裁决「最后一个 run 结束要 push 代码」——run239 活体：4/9 修复分支没 push 致 repo-push 分诊器看不见、main 漏并；push 失败=本 run 不得 [decision:done]，如实报 [decision:blocked]；父链 repo-push 仍做交叉汇总合并+推 main，两处 push 职责不同：本分支 push=交付可见，父链 push=基线合入）。
+        6. 结束前输出执行结论（做了什么/push 回执/验证证据/阻塞点），并带 [decision:done] 标记（阻塞=[decision:blocked]）——**push 回执缺失时禁止 [decision:done]**（#72 交付闸）。
       }
     - {op: acceptance, params: {context: map, conditions: "[]map"}, idempotent: false, job: |-
         验收作业（逐条解释执行 verification.conditions）：在开发目录对每条 condition 逐一执行并记录证据（命令+输出摘要）；全部通过输出 [decision:done]，任一不通过 [decision:blocked] 并说明是哪条、差在哪。
