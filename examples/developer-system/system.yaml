@@ -22,7 +22,10 @@ spec:
   # 作业面（2026-11-28 用户裁决「都做到 developer/deploy-system 的 agent」：workflow 节点只
   # 声明 service+op，作业内容=本声明 ops[].job——宿主会话 prompt 组装源，引用式零凭据）。
   ops:
-    - {op: develop, params: {context: map, repo: string, conventions: map}, idempotent: false, job: |-
+    - op: develop
+      params: {context: map, repo: string, conventions: map}
+      idempotent: false
+      job: |-
         开发作业（2026-11-28 用户裁决：拉代码/编辑/build/提交都是本系统 agent 在开发目录做）：
         1. 开发目录=~/Project/self-recursive-agent/<involved 里的仓名>（缺席=git clone git@github.com:friddle-self-recursive-agent/<仓名>.git 到该目录）；先 git pull --ff-only 同步基线。
         2. 每条 issue 独立隔离：git worktree add worktrees/issue-<N> -b agent/issue-<N>（N=briefing.planItem.key）；go.mod 有 ../ 相对 replace 的仓（如 core_system_workservice→../connectops-gh）须补符号链接：ln -sfn ../../connectops-gh worktrees/connectops-gh（worktree 内 ../ 解析到 worktrees/ 下）。
@@ -30,10 +33,11 @@ spec:
         4. build 验证：/usr/local/go/bin/go build ./... && /usr/local/go/bin/go vet ./...（有 *_test.go 再跑 go test ./...），全绿才算完成；不绿就修到绿，修不动如实报告阻塞点。
         5. git add -A && git commit（message 首行=fix: <issue 标题> #<N>）；**立即 git push origin agent/issue-<N>**（2026-11-29 用户裁决「最后一个 run 结束要 push 代码」——run239 活体：4/9 修复分支没 push 致 repo-push 分诊器看不见、main 漏并；push 失败=本 run 不得 [decision:done]，如实报 [decision:blocked]；父链 repo-push 仍做交叉汇总合并+推 main，两处 push 职责不同：本分支 push=交付可见，父链 push=基线合入）。
         6. 结束前输出执行结论（做了什么/push 回执/验证证据/阻塞点），并带 [decision:done] 标记（阻塞=[decision:blocked]）——**push 回执缺失时禁止 [decision:done]**（#72 交付闸）。
-      }
-    - {op: acceptance, params: {context: map, conditions: "[]map"}, idempotent: false, job: |-
+    - op: acceptance
+      params: {context: map, conditions: "[]map"}
+      idempotent: false
+      job: |-
         验收作业（逐条解释执行 verification.conditions）：在开发目录对每条 condition 逐一执行并记录证据（命令+输出摘要）；全部通过输出 [decision:done]，任一不通过 [decision:blocked] 并说明是哪条、差在哪。
-      }
   instances:
     - name: ci
       agentRefs: [agent/ci-repair-agent]

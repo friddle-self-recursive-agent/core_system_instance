@@ -118,6 +118,7 @@ spec:
     mode: code
     verifierRef: "connectops-code-audit/verify-external"
     onReject: ask
+    skipFor: []                     # 免闸引用白名单：外部源 connectops-gh 不豁免（BUG-014 / #43）
   brakes:
     cooldown: 10m
     maxMutationsPerTick: 4
