@@ -88,11 +88,11 @@ spec:
     - {name: build-check,    phase: Idle,             title: "1. 构建状态检查（gh check-runs）",   unit: connectops, connector: connectops-gh, op: check-runs, provider: openai-default, modelTier: low, entryEvents: [DocApplied]}
     - {name: release-judge,  phase: Analyzing,        title: "2. Agent 判断（影响面/升级窗口）",   unit: agent,      op: judge-release, provider: openai-default, modelTier: high, globalRuleRefs: [rule/rule_eng, rule/rule_pub]}
     - {name: approval-gate,  phase: AwaitingApproval, title: "3. 审批 / 自动判断审批",             unit: gate,       op: approval-check, provider: openai-default, modelTier: high}
-    - {name: plan,           phase: Planning,         title: "4. 升级批次与回滚预案",              unit: session,    op: plan-rollout, provider: openai-default, modelTier: standard, globalRuleRefs: [rule/rule_eng], entryEvents: [DocApplied]}
+    - {name: plan,           phase: Planning,         title: "4. 升级批次与回滚预案",              unit: agent,      op: plan-rollout, provider: openai-default, modelTier: standard, globalRuleRefs: [rule/rule_eng], entryEvents: [DocApplied]}
     - {name: build,          phase: Executing,        title: "5. 编译+产物 digest 入账（gh build）", unit: connectops, connector: connectops-gh, op: workflow-dispatch, provider: openai-default, modelTier: low}
     - {name: verify,         phase: Verifying,        title: "6. 冒烟探针+规则审核",               unit: connectops, connector: connectops-code-audit, op: audit, provider: openai-default, modelTier: low}
     - {name: rollout,        phase: Deploying,        title: "7. 部署侧 k8s 滚动更新（http）",     unit: connectops, connector: connectops-deploy, op: rollout, provider: openai-default, modelTier: low, service: deploy-system}
-    - {name: report-archive, phase: Reporting,        title: "8. 归档+github release 同步",        unit: session,    op: archive-report, provider: openai-default, modelTier: low}
+    - {name: report-archive, phase: Reporting,        title: "8. 归档+github release 同步",        unit: agent,      op: archive-report, provider: openai-default, modelTier: low}
   transitions:
     - {from: Idle,             on: advance,          to: Analyzing}
     - {from: Idle,             on: "entry:DocApplied", to: Planning}

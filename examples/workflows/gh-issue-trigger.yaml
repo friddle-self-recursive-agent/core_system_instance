@@ -113,7 +113,7 @@ spec:
     - {from: Idle,             on: "entry:GhIssueEvent", to: Analyzing}
     - {from: Analyzing,        on: advance,          to: AwaitingApproval}
     - {from: Analyzing,        on: worth_fixing,     to: AwaitingApproval}   # 判断边：batch-judge 有可下发项
-    - {from: Analyzing,        on: ignore,           to: Reporting}          # 判断边：整批噪声——直达交叉汇总归档
+    - {from: Analyzing,        on: ignore,           to: Planning}            # 判断边（#5 修正）：整批不做≠沉默——全部 defer 项仍扇出子链，逐 issue 回评「为什么不做」后由 merge 归档
     - {from: AwaitingApproval, on: advance,          to: Planning}
     - {from: AwaitingApproval, on: ApprovalGranted,  to: Planning}
     - {from: AwaitingApproval, on: ApprovalRejected, to: Failed}
