@@ -86,6 +86,12 @@ spec:
     conditions:
       - {id: lint-rules, kind: code, title: "代码 Lint 与规则审核", command: "connectops-code-audit/audit", required: true}
       - {id: gh-ci-green, kind: test, title: "GitHub CI 全绿（gh 查 run 状态）", command: "connectops-gh/check-runs", required: true}
+  # judge 防重扇出声明（issue #40，2026-11-29）：batch-judge 的 briefing 由执行面注入
+  # 「处理状态清单」——判据为修复链回评标记（issue-feedback body 的「自动修复链已处理该 issue」）
+  # 与在途扇出锚 fanout:<parent>:<issue>（run 未落 converged/failed 终态即算在途）。
+  # 双层闸：①呈现层 handled 项默认 defer（briefing 明示，除非 judge 写明 re-fix 理由）；
+  # ②机械层 judge 仍判 fix 但理由无 re-fix 词形 → 收敛回 defer 并固化防重依据。
+  # issue 被重开=状态清零（重开即重修）；修完不自动关闭（用户明示）——只回评留痕，保持 open。
   # 相位拓扑（2026-11-28 批量 fan-out 定型——父链+子链同一对象两段拓扑；相位词=节点落点锚）：
   #   父链：Idle(拉批) → Analyzing(batch-judge 合判) → AwaitingApproval(自审批) → Planning(fanout 扇出多链)
   #        → Reporting(merge 交叉汇总) → [release 判断边] → Releasing(repo-push 交叉汇总提交)
@@ -106,6 +112,10 @@ spec:
     - {name: verify,           phase: Verifying,        title: "S3. 验收（CI+规则审核）",              unit: connectops, connector: connectops-code-audit, op: audit, params: {target: "/home/friddle/Project/self-recursive-agent/core_system_workservice"}, provider: openai-default, modelTier: low}
     - {name: gh-release,       phase: Deploying,        title: "S4. docs git push + github release 发版（复合发布，日 tag 一天至多一个）", unit: connectops, connector: connectops-docs, op: release-publish, params: {repo: core_system_workservice}, provider: openai-default, modelTier: low}
     - {name: deploy-system,    phase: Delivering,       title: "S4.5 部署/重启（deploy-system agent：作业定义在 ServiceDesc）",  unit: service, service: deploy-system, op: deploy, provider: openai-default, modelTier: low}
+    # 自更新声明面（issue #41）：部署侧的换装序列由 workservice/deploy/selfupdate_core.sh 声明——
+    # pull --ff-only → build → md5 → 换装 → restart → 探针 → 留痕；版本对齐/md5 相同/去抖窗口内
+    # 命中锁=幂等跳过，不重复构建换装重启。脚本默认 dry-run（只声明将要做什么），只有部署侧显式
+    # SELFUPDATE_APPLY=1 才执行 restart；设计/单测机不执行。CLI 只读审计留痕，不新增写路径。
     - {name: issue-feedback,   phase: Feedback,         title: "S5. 逐 Issue 回评（真发 issue-comment——做了/为什么不做都有反馈，闭环）", unit: connectops, connector: connectops-gh, op: issue-comment, params: {repo: core_system_workservice, body: "gh-issue-trigger 自动修复链已处理该 issue（执行留痕见 run 卡与 DocumentDiff）。"}, provider: openai-default, modelTier: low}
   transitions:
     # 父链
@@ -150,7 +160,7 @@ spec:
   brakes:
     cooldown: 5m
     maxMutationsPerTick: 8
-    avoidRepeatFix: true
+    avoidRepeatFix: true             # #40 防重扇出声明锚：与 judge 双层闸同口径（handled 默认 defer）
   regression:
     statusWriteback: true
     bugDocPolicy: invalidate        # 临时 BugDoc 默认标记失效；可改 delete / keep，或直接删除该动作项
