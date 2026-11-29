@@ -28,7 +28,7 @@ spec:
       repo-push:        {tier: low,      model: "flash-tier"}
       merge-results:    {tier: standard, model: "standard-tier"}
       issue-feedback:   {tier: low,      model: "flash-tier"}
-  globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/rule_ux, rule/rule_pub]
+  globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/rule_ux, rule/rule_pub, rule/issue-judge]
   logSource:
     events: [GhIssueEvent]
     minLevel: info
@@ -101,7 +101,9 @@ spec:
   phases:
     # —— 父链：批量合判 → 扇出 → 交叉汇总 → 提交 push ——
     - {name: gh-issue-fetch,   phase: Idle,             title: "1. 拉取待整理 Issue（issue-list 全量）", unit: connectops, connector: connectops-gh, op: issue-list, params: {repo: core_system_workservice, state: open}, provider: openai-default, modelTier: low,      entryEvents: [GhIssueEvent]}
-    - {name: batch-judge,      phase: Analyzing,        title: "2. 批量合判（一次分析全部 Issue→执行计划 WorkflowPlan[fix/defer 项]）", unit: agent, executor: inner, op: judge-issues-batch, provider: openai-default, modelTier: high, globalRuleRefs: [rule/rule_eng, rule/rule_doc]}
+    # issue #93（2026-11-29 安全面）：rule/issue-judge 由 W/internal/approvaldiff/w6rule_inject.go
+    # 按本节点 globalRuleRefs 读正文注入 batch-judge system prompt（闸7/8/9 直接 B；close 系统词不自动关）。
+    - {name: batch-judge,      phase: Analyzing,        title: "2. 批量合判（一次分析全部 Issue→执行计划 WorkflowPlan[fix/defer 项]）", unit: agent, executor: inner, op: judge-issues-batch, provider: openai-default, modelTier: high, globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/issue-judge]}
     - {name: approval-gate,    phase: AwaitingApproval, title: "3. 自审批（mode=agent 判决+DocumentDiff 留痕，超险回退人工）", unit: gate, op: approval-check, provider: openai-default, modelTier: low}
     - {name: fanout-fixes,     phase: Planning,         title: "4. 扇出子 run（每计划项一 run 多链并行，parentRun 锚；父 run join 等全部终态）", unit: workflow, op: gh-issue-trigger, fanout: {from: plan, key: items}, entryNode: doc-apply, join: all, provider: openai-default, modelTier: low}
     - {name: merge-results,    executor: inner, phase: Reporting,        title: "5. 交叉汇总（子链终态现查→汇总稿；decision=release 才入发版支线）", unit: agent, op: merge-results, provider: openai-default, modelTier: standard}
