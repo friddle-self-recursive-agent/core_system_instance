@@ -1,0 +1,172 @@
+# builtin-devops-core —— devops 第四域 builtin-default workflow（声明面权威，2026-11-29）。
+# 权威设计：D/systems/devops/docs/devops-service-design.md §2.1/§2.2/§3（本文不覆盖该文档）。
+# 层级：builtin-default（core 出厂；immutableNodes=false 可配但不默认锁死，undeletable=true）。
+# 入口：inspection-hang(scope=devops)、ServiceAbnormal、MetricThreshold、ReconcileTick、SrePageRequested。
+#   inspection-hang 接入（§3）：scope=devops、cored ready 起算 10min 宽限期、dedup=<workflow>:<reason>
+#   （scheme.yaml:423 Escalate dedup 契约；#88 语义键：同因刷新不新建 run，run 号进 payload 列表）。
+# A/B 双路：event-bind → agent-judge(judge-devops) → A[proposal→approval-gate→developer 链] /
+#   B[up→watch(连续 3 次全 ok→finish)；失败回灌 judge，最多 3 轮后 Escalate]。
+# 节点 unit 只用既有词形 connectops|agent|service|gate（+引擎既有 unit=workflow 引用词形）：
+#   event-bind / approval-gate / finish 均为 unit=gate 控制节点，零新词形、零新审批机制。
+# 前置（本文件仅声明目标词形，未接线，勿误读为已实现）：
+#   P0 解锁 G4 后由主 agent 补 implementation —— D/core/scheme.yaml:531 agentJudge adapter 扩
+#   llm.prompt.system/ruleRefs + outputs[]{id,kind,to} + branches/cross/maxParallel/order；
+#   W/internal/approvaldiff/runner.go:136 硬编码 system prompt/schema 改读声明（解 #93）。
+#   scheme.eventTypes 另需注册 inspection-hang(scope 改 devops)/ServiceAbnormal/SrePageRequested
+#   三词（D/core/scheme.yaml 全局禁改，本 agent 不碰）。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: builtin-devops-core
+  scope: devops
+  labels:
+    core/origin: builtin
+    domain: devops
+spec:
+  enabled: true                     # builtin-default：devops 域出厂默认开启（可关）
+  immutableNodes: false             # 节点可加删/改参数，draft→apply；不默认锁死
+  undeletable: true                 # 内置核心工作流不可删除
+  services:
+    involved: [devops]              # scope-service=devops（scopeRole=scope-agent→agent/devops-agent）
+    mode: act
+  llm:
+    provider: openai-default
+    model: reasoning-tier
+    tier: high
+    nodeMapping:
+      event-bind:    {tier: low,      model: flash-tier}
+      agent-judge:   {tier: high,     model: reasoning-tier}
+      approval-gate: {tier: low,      model: flash-tier}
+      watch:         {tier: low,      model: flash-tier}
+  globalRuleRefs: [rule/issue-judge]  # judge 规则正文注入源（scheme rule 已注册）
+
+  # —— 入口声明（阶段 3：inspection-hang 接入）——
+  triggers:
+    events:
+      types: [inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]
+      minLevel: info
+      services: [devops]            # event.metadata.scope ∈ devops（四层 scope 强制校验）
+    timer: {enabled: true, interval: 10m, resync: 10m}   # 与 10min 宽限同拍
+  entryPoints:
+    - node: event-bind
+      phase: Idle
+      enabled: true
+      events: [inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]
+      description: "入口：devops 域异常/阈值/巡检/页面请求统一绑定→agent-judge 六重闸复核；inspection-hang 以 cored ready 起算 10min 宽限，dedup=<workflow>:<reason>（#88），同因刷新不新建 run"
+  logSource:
+    events: [inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]
+    minLevel: info
+    services: [devops]
+    keywordMatch: ""
+    timer: {enabled: true, interval: 10m}
+  # inspection-hang 专用接入声明（阶段 3；D/core/scheme.yaml 禁改，词形注册/scope 切换待主 agent）
+  inspectionHang:
+    event: inspection-hang
+    scope: devops                   # 目标：从 global 改为 devops
+    gracePeriod: 10m                # 以 cored ready（重启完成）时刻起算；10min 内未拉起会话不判异常
+    graceFrom: cored-ready
+    dedup: "<workflow>:<reason>"    # = builtin-devops-core:<reason>（Escalate dedup 同契约）
+    payloadRunIds: true             # run 号进 payload 列表（#88：同因刷新不新建 run）
+    target: agent-judge
+  ingest:
+    dedup: {window: 10m}            # 与宽限期同窗口；Escalate 仍按 <workflow>:<reason> 语义键
+    group: {by: reason, max: 20}
+    filterLevels: [warn, error, fatal]
+
+  # —— 审批闸：复用 core-system-developer-loop.yaml:94 approval-gate（AwaitingApproval，
+  #    ApprovalGranted→Planning）+ scheme.yaml:527 approvalGate adapter；不新建审批节点 ——
+  approval:
+    mode: agent                     # 规则 23 builtin 自审批缺省；提案必经闸，不直接落库
+    autoCriteria: "devops 域异常判定：单服务非破坏性配置/重启且低风险时自批；涉及删数据/权限/生产配置转人工"
+    maxRiskLevel: low
+
+  # —— agent-judge 目标词形（P0 待落 scheme.yaml:531 adapter + runner.go:136；本段仅声明）——
+  agentJudgeAdapter:
+    unit: agent
+    agentBinding: agent/devops-agent
+    op: judge-devops
+    llm:
+      provider: openai-default
+      model: reasoning-tier
+      tier: high
+      prompt:
+        system: >-
+          devops 六重闸判定：按 rule/issue-judge 逐条核验异常事实、影响面、可自愈性与风险，
+          只输出 proposal/up/close/blacklist/bind/worth_fixing/ignore 之一或分支组合；
+          证据不足判 ignore，破坏性变更判 proposal 走审批闸，禁止直接落库。
+        userTemplate: "event={{event}}; scope=devops; reason={{reason}}; metrics={{metrics}}; runIds={{runIds}}"
+        ruleRefs: [rule/issue-judge]
+        fewShot: []
+    globalRuleRefs: [rule/issue-judge]
+    outputs:                        # 扩展词形：proposal/up/close/blacklist/bind（不再固定两值）
+      - {id: worth_fixing, kind: branch,   to: Planning}    # legacy：转提案
+      - {id: ignore,       kind: terminal, to: Reporting}   # legacy：不处理
+      - {id: proposal,     kind: branch,   to: Planning}    # A 路：声明/配置/代码变更
+      - {id: up,           kind: branch,   to: Upgrading}   # B 路：默认内置 agent 拉服务
+      - {id: close,        kind: terminal, to: Reporting}   # 误报/已恢复，收束
+      - {id: blacklist,    kind: terminal, to: Reporting}   # 源拉黑，收束并留痕
+      - {id: bind,         kind: terminal, to: Reporting}   # 绑定既有 run（#88 同因刷新），不新建
+    branches: {cross: true, maxParallel: 2, order: [proposal, up]}  # 交叉分支（改配置+重启）可并行/串接
+    maxRounds: 3                    # watch 失败回灌 judge 上限，缺省 3；到顶 Escalate
+    criteria: "六重闸：事实/影响/可自愈/风险/幂等/留痕；证据不足不判，破坏性变更必经审批闸"
+    outputsLegacy: [worth_fixing, ignore]
+    attachments:
+      - {kind: Metric, field: metrics}
+      - {kind: Issue,  field: issue}
+
+  # —— 相位拓扑（unit 三型 connectops|agent|service + gate 控制节点；gate 零新词形）——
+  phases:
+    - {name: event-bind,      phase: Idle,             title: "1. 事件绑定（gate 控制节点，非新 unit）", unit: gate, op: event-bind, entryEvents: [inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]}
+    - {name: agent-judge,     phase: Analyzing,        title: "2. Agent 六重闸判断（分支 proposal/up/close/blacklist/bind）", unit: agent, op: judge-devops, globalRuleRefs: [rule/issue-judge], outputs: [worth_fixing, ignore, proposal, up, close, blacklist, bind], params: {maxRounds: 3, cross: true, maxParallel: 2}}
+    # A 路：/proposal → developer-loop.approval-gate → developer 链（提案必经审批闸，不直接落库）
+    - {name: proposal,        phase: Planning,         title: "A1. /proposal 提案落稿（声明/配置/代码变更）", unit: agent, op: submit-proposal, provider: openai-default, modelTier: standard, outputs: [Proposal]}
+    - {name: approval-gate,   phase: AwaitingApproval, title: "A2. 审批闸（复用 developer-loop.yaml:94 同名闸 + approvalGate adapter，非新建）", unit: gate, op: approval-check, reuseRef: "core-system-developer-loop.approval-gate"}
+    - {name: developer-system,phase: Executing,        title: "A3. developer 链（service 内部 agent 执行；复用 developer-loop.developer-system）", unit: service, service: developer-system, op: develop, reuseRef: "core-system-developer-loop.developer-system", contextPassing: {previousRound: true, fields: [judge, proposal, approval]}}
+    - {name: verify,          phase: Verifying,        title: "A4. 验收（developer-system Agent 验收 session）", unit: service, service: developer-system, op: acceptance, contextPassing: {previousRound: true, fields: [diff, verifyConditions]}}
+    - {name: deploy-system,   phase: Deploying,        title: "A5. 发版（service 内部 agent 执行）", unit: service, service: deploy-system, op: release, contextPassing: {previousRound: true, fields: [verifyReport, release]}}
+    # B 路：up（默认内置 agent 拉服务）→ watch（连续 3 次全 ok → finish；失败回灌 judge ≤3 轮）
+    - {name: service-up,      phase: Upgrading,        title: "B1. up：devops scope-service 内置 agent 拉起服务", unit: service, service: devops, op: service-up, contextPassing: {previousRound: true, fields: [judge]}}
+    - {name: watch,           phase: Watching,         title: "B2. watch：连续 3 次采样全 ok → finish；否则回灌 judge（≤3 轮）", unit: service, service: devops, op: watch-sample, params: {samples: 3, interval: 1m, allOk: finish, maxRounds: 3}, contextPassing: {previousRound: true, fields: [up, judge]}}
+    - {name: finish,          phase: Reporting,        title: "收束（A 发版完成 / B 三连 ok / judge close|blacklist|bind|ignore）", unit: gate, op: finish}
+
+  transitions:
+    # 入口边（inspection-hang scope=devops，EventBind 指向首个 gate 控制节点 → agent-judge）
+    - {from: Idle,             on: advance,               to: Analyzing}
+    - {from: Idle,             on: "entry:inspection-hang", to: Analyzing}
+    - {from: Idle,             on: "entry:ServiceAbnormal", to: Analyzing}
+    - {from: Idle,             on: "entry:MetricThreshold", to: Analyzing}
+    - {from: Idle,             on: "entry:ReconcileTick",   to: Analyzing}
+    - {from: Idle,             on: "entry:SrePageRequested",to: Analyzing}
+    # judge 分支边（与 agentJudgeAdapter.outputs[].to 同源）
+    - {from: Analyzing,        on: proposal,     to: Planning}
+    - {from: Analyzing,        on: worth_fixing, to: Planning}
+    - {from: Analyzing,        on: up,           to: Upgrading}
+    - {from: Analyzing,        on: close,        to: Reporting}
+    - {from: Analyzing,        on: blacklist,    to: Reporting}
+    - {from: Analyzing,        on: bind,         to: Reporting}
+    - {from: Analyzing,        on: ignore,       to: Reporting}
+    # A 路：提案 → 复用审批闸 → developer 链 → 验收 → 发版 → 收束
+    - {from: Planning,         on: advance,          to: AwaitingApproval}
+    - {from: AwaitingApproval, on: ApprovalGranted,  to: Executing}
+    - {from: AwaitingApproval, on: ApprovalRejected, to: Failed}
+    - {from: Executing,        on: advance,          to: Verifying}
+    - {from: Verifying,        on: advance,          to: Deploying}
+    - {from: Deploying,        on: advance,          to: Reporting}
+    # B 路：up → watch；三连全 ok 收束；失败回灌 judge（≤3 轮），到顶 Escalate
+    - {from: Upgrading,        on: advance,          to: Watching}
+    - {from: Watching,         on: watch-ok,         to: Reporting}
+    - {from: Watching,         on: watch-fail,       to: Analyzing}
+    - {from: Watching,         on: escalate,         to: Failed}
+
+  onEscalate: {action: pause, notify: bind-role}        # Escalate 事件 dedup=<workflow>:<reason>（scheme.yaml:423）
+  onFailed:
+    backoff: 30s*2^n
+    maxAttempts: 3
+    rollbackPolicy: by-step
+    escalate: {to: root, notify: bind-role}
+  trustGate:
+    enabled: true
+    mode: code
+    verifierRef: "connectops-code-audit/verify-external"
+    onReject: ask
+  brakes: {cooldown: 2m, maxMutationsPerTick: 8, avoidRepeatFix: true}
