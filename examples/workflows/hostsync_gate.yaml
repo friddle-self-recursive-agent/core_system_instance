@@ -1,0 +1,88 @@
+# hostsync_gate.yaml —— issue #97 宿主同步闸的机读契约模具（2026-11-29）。
+# 权威正文：I/runtime/hostsync_contract.md（三态判据 + fetch→Apply→回读幂等序列）。
+# 模具态：enabled=false；contract 段声明的探针/fetch/apply/readback op 尚未接线，
+#   未接线前不得把本文件当成「宿主已同步」或「已执行 Apply」的证据。
+# 公开面遵循 R-PUB-1：部署路径写 <部署根目录>/<repo>，凭据只写引用式 <TOKEN>。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: hostsync-gate
+  scope: global
+  labels:
+    core/origin: custom
+    domain: deploy
+spec:
+  enabled: false                     # 模具态：装配/接线由主 agent 决定，禁止默认放行写入
+  services:
+    involved: [deploy-system]
+    mode: act
+  triggers:
+    events:
+      types: [ReconcileTick]
+      minLevel: info
+    timer: {enabled: true, interval: 30m, resync: 30m}
+  entryPoints:
+    - node: hostsync-probe
+      phase: Idle
+      enabled: false
+      events: [ReconcileTick]
+      description: "入口：巡检拍/四态对账 BIZ-WF-5 挂接——三态探针不一致即 WARN + 非零退出 + 阻断 Apply"
+  approval:
+    mode: agent
+    autoCriteria: "仅当三态全等且回读校验通过时放行；漂移、凭据不可达或分叉一律转人工，不自动抹平"
+    maxRiskLevel: low
+  phases:
+    - {name: hostsync-probe,   phase: Idle,       title: "1. 三态探针（GitHub main / 宿主 HEAD+跟踪引用 / docs DB 对象）", unit: gate, op: hostsync-probe, enabled: false}
+    - {name: hostsync-fetch,   phase: Planning,   title: "2. fetch + ff-only 快进（脏工作树/分叉停手，禁止 force/reset）", unit: gate, op: hostsync-fetch, enabled: false}
+    - {name: hostsync-apply,   phase: Executing,  title: "3. Apply 闸（sourceCommit/rv 旧基线拒绝写入，相同基线跳过）", unit: gate, op: hostsync-apply, enabled: false}
+    - {name: hostsync-readback, phase: Verifying, title: "4. 回读校验（sha256 / rv>0 / sourceCommit==A_SHA）", unit: gate, op: hostsync-readback, enabled: false}
+    - {name: hostsync-finish,  phase: Reporting,  title: "5. 复跑探针=DRIFT_OK 才放行；落基线锚点日志", unit: gate, op: finish}
+  transitions:
+    - {from: Idle,       on: advance, to: Planning}
+    - {from: Idle,       on: "entry:ReconcileTick", to: Planning}
+    - {from: Planning,   on: ok,           to: Executing}
+    - {from: Planning,   on: drift,        to: Reporting}   # 漂移不静默：WARN + 审计 + 阻断，交人工
+    - {from: Executing,  on: applied,      to: Verifying}
+    - {from: Executing,  on: skipped,      to: Verifying}   # 同基线幂等跳过仍要回读
+    - {from: Verifying,  on: ok,           to: Reporting}
+    - {from: Verifying,  on: mismatch,     to: Reporting}
+  onEscalate: {action: pause, notify: bind-role}
+  onFailed:
+    backoff: 60s*2^n
+    maxAttempts: 1                   # 漂移不可盲目重试；人工判因后再跑
+    rollbackPolicy: none             # 不回滚他人写、不 reset --hard
+    escalate: {to: root, notify: bind-role}
+
+  # —— 机读契约段（op 未接线前只作声明，不冒充已实现）——
+  contract:
+    repos:
+      - {name: core_system, checkout: "<部署根目录>/core_system", source: github}
+      - {name: common_bussiness_system, checkout: "<部署根目录>/common_bussiness_system", source: github}
+    probe:
+      sourceOfTruth: "gh api repos/friddle-self-recursive-agent/<repo>/commits/main --jq .sha"
+      head: "git -C <checkout> rev-parse HEAD"
+      trackingRef: "git -C <checkout> rev-parse refs/remotes/origin/main"
+      worktree: "git -C <checkout> status --porcelain"
+      docsDbObjects:
+        - {kind: Doc, name: business-scope, scope: core_system, source: "concepts/business-scope.md"}
+      driftCodes: [DRIFT_OK, DRIFT_TRACKING_STALE, DRIFT_GIT_BEHIND, DRIFT_GIT_DIVERGED, DRIFT_DOCS_MISSING, DRIFT_DOCS_STALE, DRIFT_PROBE_UNAVAILABLE]
+      onNonOk: {warn: true, exitCode: 1, blockApply: true, audit: append-only}
+    fetch:
+      command: "git -C <checkout> fetch origin main"
+      credentialFallback: "ls-remote 无凭据时用 GitHub API SHA 判定；fetch 失败仍 fail closed"
+      ancestorCheck: "git -C <checkout> merge-base --is-ancestor HEAD origin/main"
+      pull: "git -C <checkout> pull --ff-only origin main"
+      forbidden: [reset-hard, force-push, rebase, auto-merge]
+      dirtyWorktree: stop-and-report
+    apply:
+      baselineAnchor: "sourceCommit=<A_SHA>（由部署侧注入既有 Doc/ops 记录承载，不新增 scheme kind）"
+      rejectWhen: [sourceCommit-behind-A, rv-behind-published]
+      skipWhen: [sourceCommit-equals-A, sha256-equals-db-content]
+      failClosed: true
+    readback:
+      checks: [sha256-equals-file, rv-gt-zero, sourceCommit-equals-A]
+      onMismatch: error-and-alarm
+    observability:
+      consoleField: docsBaselineCommit
+      audit: append-only
+      idempotentRerun: "同一 A_SHA 重跑：零新增 apply 事件、零新账、锚点日志不变"

@@ -1,0 +1,107 @@
+# forkbind-install —— install-workflow 的 fork/rebind 分支声明（issue#98，2026-11-29 批次7）。
+# 权威契约：D/systems/builtin/deploy-system/forkbind_contract.md（docType=ForkBindContract：
+# §1 询问四元组 / §2 F1–F4 / §3 keep-builtin / §4 页面导入 default-on / §5 stand 切换判据 / §6 台账字段）。
+# 同族判定：I impl/deploy-system.md §8（TemplateFound→ApprovalNeeded 与 ask-fork 同一道闸）；本文件是其展开。
+# 入口事件 InstallRequested/TemplateFound 已在 D/core/scheme.yaml:426-427,460-461 注册（dedup/route 在位）；
+# system.yaml:15 install-workflow watch 词形同源——引擎侧建 install-workflow 对象时可将本声明整体并入。
+# 诚实边界（勿误读为已实现）：本文件=声明面目标词形，未接线。缺口：
+#   ① connectops-gh 无 fork-repo op（W connectors 零 fork 词形，交 gh 侧扩 op，凭据面走 opsauth 不入仓）；
+#   ② ServiceDesc.origin 是目标词形（D/core/scheme.yaml 全局禁改，准入交主 agent）；
+#   ③ postInstall 自动登记（impl §0 🟡）先行，否则页面导入无挂载点。
+# 本文件零私域值：所有 repo/commit/目录均为运行时观测值或用户答复，不在此绑定。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: forkbind-install
+  scope: builtin                    # deploy-system ServiceDesc 同 scope（system.yaml scope: builtin）
+  labels:
+    core/origin: builtin
+    domain: platform
+    aspect: deploy-forkbind
+spec:
+  enabled: true                     # 声明默认开启；接线前引擎侧不产生 run（对象未建，零影响）
+  immutableNodes: false
+  undeletable: true                 # builtin install 主链不可删（同 builtin-devops-core 口径）
+  services:
+    involved: [deploy-system]
+    mode: act
+  llm:
+    provider: openai-default
+    model: reasoning-tier
+    tier: low
+    nodeMapping:
+      install-confirm: {tier: low, model: flash-tier}
+      page-import:     {tier: low, model: flash-tier}
+      ask-fork:        {tier: low, model: flash-tier}   # 询问词形生成/答复解析，低档足够
+      rebind-apply:    {tier: low, model: flash-tier}
+      finish:          {tier: low, model: flash-tier}
+  globalRuleRefs: [rule/issue-judge]
+
+  # —— 入口：R1.4 安装流程两事件（scheme.yaml:427 TemplateFound dedup=<org>:<template>）——
+  triggers:
+    events:
+      types: [InstallRequested, TemplateFound]
+      minLevel: info
+      services: [deploy-system]
+  entryPoints:
+    - node: install-confirm
+      phase: Idle
+      enabled: true
+      events: [InstallRequested, TemplateFound]
+      description: "入口：安装请求/模板发现 → 安装确认询问（goal A1：TemplateFound 必产 ApprovalNeeded，获确认才装）"
+  ingest:
+    dedup: {window: 10m}
+    group: {by: template, max: 20}
+    filterLevels: [info, warn, error, fatal]
+
+  # —— 审批闸：复用既有 approval-gate 词形（core-system-developer-loop.yaml 同名闸 +
+  #    scheme approvalGate adapter），零新审批机制；安装确认与 rebind Apply 两处过闸 ——
+  approval:
+    mode: agent
+    autoCriteria: "模板同源 commit 可追溯、目标为用户自有仓、不含凭据/删除/生产配置变更时自批；涉及凭据面、非用户资产仓或绑定锚冲突转人工"
+    maxRiskLevel: medium            # fork=外部副作用 + rebind=绑定变更，高于纯文档自批档
+
+  # —— 相位链：安装确认 → 安装 → 页面导入(default-on) → ask-fork 询问 →
+  #    [fork] F1 fork → F2 挂载 → F3 rebind 闸 → F4 新源校验 → 收束 / [keep-builtin] 直收束 ——
+  phases:
+    - {name: install-confirm, phase: Idle,             title: "1. 安装确认（TemplateFound→ApprovalNeeded，goal A1 既有闸）", unit: gate, op: approval-check, entryEvents: [InstallRequested, TemplateFound]}
+    - {name: service-install, phase: Deploying,        title: "2. 安装（ServiceDesc 骨架 apply + healthprobe/version 门，deploy-design rollout 同闸）", unit: service, service: deploy-system, op: install, contextPassing: {fields: [template, sourceCommit]}}
+    - {name: page-import,     phase: Delivering,       title: "3. 页面导入 default-on（SRE 监控面 scope=devops metrics；pageImport: off 可关，forkbind_contract §4）", unit: gate, op: page-import-check, params: {default: on, overridable: true, ledger: "pageImport: applied|skipped(off)"}}
+    - {name: ask-fork,        phase: AwaitingApproval, title: "4. fork 询问（agent 主动一轮：四元组 template/sourceCommit/forkRepo/rebindTarget；默认 keep-builtin）", unit: gate, op: fork-ask, params: {ask: fork-bind, fields: [template, sourceCommit, forkRepo, rebindTarget], defaultAnswer: keep-builtin, timeoutDefault: keep-builtin}}
+    # F1：fork 模板仓到用户 GitHub（外部副作用）。op 词形 fork-repo 未接线（本文件仅声明）；
+    # 失败=显式阻塞 + 保留原绑定 + Event(warn)，绝不静默降级（forkbind_contract §2 F1）。
+    - {name: fork-repo,       phase: Forking,          title: "5a. F1 fork 模板仓（connectops-gh fork-repo；凭据面 opsauth，不入仓）", unit: connectops, connector: connectops-gh, op: fork-repo, params: {fromTemplate: "{{template}}", toRepo: "{{forkRepo}}", atCommit: "{{sourceCommit}}"}}
+    # F2：挂载 fork 到用户目录（gitfs 既有 connector，W connectors/gitfs 🟢；workdir 隔离同 install）。
+    - {name: mount-fork,      phase: Executing,        title: "5b. F2 挂载 fork 到 rebindTarget（gitfs；每绑定一个独立目录）", unit: connectops, connector: connectops-gitfs, op: mount, params: {repo: "{{forkRepo}}", target: "{{rebindTarget}}"}}
+    # F3：rebind 反向 Apply 过闸（ServiceDesc.origin：mode/repo/commit/rebindTarget/rebindRun；
+    # 闸通过才驱动 Apply，不直接写库；驳回→Failed，fork 仓保留绑定不变）。
+    - {name: rebind-apply,    phase: AwaitingApproval, title: "5c. F3 rebind Apply 过审批闸（ServiceDesc.origin 反向 Apply，不直接写库）", unit: gate, op: approval-check, reuseRef: "core-system-developer-loop.approval-gate", params: {apply: ServiceDesc.origin, ledgerRun: "{{runId}}"}}
+    # F4：新源校验=既有 deployhealth op 原样复用（impl §7 六例单测锚），任一 ok:false=blocked。
+    - {name: fork-verify,     phase: Verifying,        title: "5d. F4 新源校验（healthprobe + version，deployhealth 既有 op）", unit: connectops, connector: deploy-healthprobe, op: healthprobe, params: {channel: local, alsoVersion: true}, contextPassing: {fields: [rebindTarget, forkRepo]}}
+    - {name: finish,          phase: Reporting,        title: "6. 收束（台账一行：fork-ok | keep-builtin | fork-failed | rebind-rejected；回退口径 forkbind_contract §6）", unit: gate, op: finish, params: {ledger: forkbind, statuses: [fork-ok, keep-builtin, fork-failed, rebind-rejected], pageImportLedger: true}}
+
+  transitions:
+    # 入口与安装段
+    - {from: Idle,             on: advance,           to: Deploying}         # 安装确认过闸→安装
+    - {from: Idle,             on: ApprovalRejected,  to: Failed}
+    - {from: Deploying,        on: advance,           to: Delivering}        # 安装 ok（health/version 门过）→页面导入
+    - {from: Deploying,        on: install-blocked,   to: Failed}            # 安装结论 [decision:blocked]
+    - {from: Delivering,       on: advance,           to: AwaitingApproval}  # 页面导入（或 off 跳过）→ask-fork
+    # ask-fork 分支（四元组询问的两个答复；超时/拒绝=keep-builtin，不阻塞安装结果）
+    - {from: AwaitingApproval, on: fork,              to: Forking}
+    - {from: AwaitingApproval, on: keep-builtin,       to: Reporting}
+    # F1→F2→F3→F4
+    - {from: Forking,          on: advance,           to: Executing}         # fork ok→挂载
+    - {from: Forking,          on: fork-failed,       to: Failed}            # F1 失败：保留原绑定，显式阻塞
+    - {from: Executing,        on: advance,           to: AwaitingApproval}  # 挂载 ok→rebind 闸
+    - {from: AwaitingApproval, on: ApprovalGranted,   to: Verifying}         # rebind Apply 生效→F4 校验
+    - {from: AwaitingApproval, on: ApprovalRejected,  to: Failed}            # rebind 驳回：fork 仓保留，绑定不变
+    - {from: Verifying,        on: advance,           to: Reporting}         # 新源校验全 ok→收束（fork-ok）
+    - {from: Verifying,        on: verify-blocked,    to: Failed}            # F4 blocked：绑定回退判定按契约 §6
+
+  onEscalate: {action: pause, notify: bind-role}    # 询问超时升级挂载 role（defaultAnswer 兜底在前）
+  onFailed:
+    backoff: 30s*2^n
+    maxAttempts: 3
+    rollbackPolicy: by-step                         # 逐步 undo；fork 失败=保留原绑定（origin 不动），不尝试半程 rebind
+    escalate: {to: root, notify: bind-role}

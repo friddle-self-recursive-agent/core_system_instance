@@ -130,3 +130,43 @@ R1.4 安装流程「TemplateFound → 询问 → 安装」与 issue#98 的 fork-
   已声明，实例侧补列属 I 实例仓交接项。
 - install-workflow 对象、postInstall 自动登记、TemplateFound/fork-bind 专属审批接线、真实 systemctl
   执行与活体重启均**未做**（本 agent 不执行 restart；同 cgroup 重启会杀死会话）。
+
+## 10. fork/rebind 契约（issue#98，2026-11-29 批次7 追加）
+
+本节为 2026-11-29 批次7 **追加节**，不动 §0–§9 既有正文；权威词形=D `systems/builtin/deploy-system/forkbind_contract.md`
+（docType=ForkBindContract），本节记实现侧怎么对上、以及本仓新增的声明文件。
+
+### 10.1 契约要点（与 §8 的关系）
+
+§8 只记了「同族判定」（ask-fork 与 R1.4 TemplateFound→询问 是同一道 ApprovalNeeded 闸）；本节把专属
+词形落齐：
+
+- 询问四元组 `{template, sourceCommit, forkRepo, rebindTarget}`：sourceCommit 缺失=显式缺口不发询问；
+  答复二值 `fork` / `keep-builtin`，未答复/拒绝默认 keep-builtin（不阻塞安装结果）。
+- fork（F1，GitHub 外部副作用，经 connectops-gh，op 词形 `fork-repo`）与 rebind（F3，ServiceDesc
+  `origin` 反向 Apply 过审批闸）是两个动作两道边界，独立留痕独立回退；F2 挂载走既有 gitfs，
+  F4 对新源跑既有 healthprobe/version（§7 op 契约原样复用）。
+- 台账行字段：who/when/template/sourceCommit/forkRepo/rebindTarget/rebindRun/status/pageImport；
+  status ∈ asked | fork-ok | fork-failed | keep-builtin | rebind-rejected。
+
+### 10.2 本轮新落声明文件（本仓，均未 commit）
+
+| 文件 | 内容 | 性质 |
+|---|---|---|
+| `examples/workflows/forkbind-install.yaml` | install-workflow 的 fork/rebind 分支声明：TemplateFound/InstallRequested 入口 → ask-fork（unit=gate）→ F1–F4 链 / keep-builtin 直收束；approval-gate 复用既有词形（core-system-developer-loop.yaml:94 同名闸），零新审批机制 | 声明面目标词形（同 §0「install-workflow 对象未建」口径，未接线） |
+| D `systems/builtin/deploy-system/forkbind_contract.md` | ForkBindContract：询问词形、F1–F4 契约、页面导入 default-on 开关（§4）、stand-deploy-service 切换判据（§5）、台账字段与回退口径（§6） | 契约权威（D 侧） |
+
+### 10.3 接线缺口（交主 agent，不谎报）
+
+- W connectors 无 `fork-repo` op：connectops-gh 侧需扩 op（凭据面仍走 opsauth，任何凭据值不入本仓）。
+- `origin`（mode/repo/commit/rebindTarget/rebindRun）是 ServiceDesc **目标词形**：D/core/scheme.yaml
+  全局禁改，准入校验与 H5 闸适配交主 agent。
+- 页面导入 default-on（forkbind_contract §4）依赖 postInstall 自动登记（§0 🟡 项）先行落地。
+- stand-deploy-service 模板目录未建：§5 切换判据先于模板存在，属未来切换点。
+
+### 10.4 复核锚（后续 agent 升档用）
+
+- F4 复用 §7 healthprobe/version：单测锚 `connectors/deployhealth/deployhealth_test.go` 不变。
+- 询问闸同族判定复核锚仍是 §0 审计表 fork-bind 行；接线后按 forkbind_contract §8 表逐行升档。
+- forkbind-install.yaml 的 phases/transitions 词形与 §0「install-workflow watch [InstallRequested,
+  TemplateFound]」审计行同源；engine 侧 trigger_resolve_test.go:189-190 已证两事件可路由 workflow。
