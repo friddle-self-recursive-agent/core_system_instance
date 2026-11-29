@@ -24,6 +24,8 @@ checker 接线：core_design `lint/max-file-lines.sh`（type=lint，R-ENG-7）�
 
 统一 library 迁移（engineering.md §3）随同段落位：markdown 渲染=marked+dompurify、YAML=js-yaml、diff=diff、JSON Patch=fast-json-patch、WebSocket 后端=coder/websocket；plugin 内自写解析器（正则拆 YAML/自写 markdown 渲染）一律迁移到库，红线=行为零变化+XSS 白名单不放松。
 
+③ 的"列表投影不取 content"与完整读面契约（keyset 游标 / 固定 `highWaterRv` / 冷层 `Expand(ref)`）由 [docs-lifecycle.md](docs-lifecycle.md) §3 统一定义（core_design R-DOC-11）；rt_* 的 R 类归类、账本不动口径同见该文 §2。
+
 ## 2. RuntimeStore 落地形态
 
 ### 2.1 rt_* 表族 schema 草案
