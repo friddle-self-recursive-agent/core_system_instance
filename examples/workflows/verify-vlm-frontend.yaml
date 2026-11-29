@@ -1,0 +1,124 @@
+# verify-vlm-frontend 声明模具（issue #69，2026-11-29 用户令）：
+# 前端改动的 verify 相位强制「起渲染面→chrome-driverless 截图→VLM 逐条判定→验收报告落库」；
+# 复用既有 verify（Verifying）+ report-archive（Reporting）通道，判定 fail 走既有 retry-develop 回 #39 修复回路。
+# 验收报告=AcceptanceDoc 运行时临时文档：不入 doc-apply/PlanDoc/ImplDoc 核心循环、不占 mandatory、不导出。
+# 规则文档载体：core_system/systems/builtin/developer-system/verify-vlm-frontend.md / verify-vlm-report.md。
+# 注意：D/core/scheme.yaml 全局禁改，本模具只声明词形；AcceptanceDoc kind 注册待主 agent 统一落位。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: verify-vlm-frontend
+  scope: global
+  labels:
+    core/origin: custom
+spec:
+  enabled: false                    # 声明模具——实例化后按需启用；不抢占内置主干 workflow
+  immutableNodes: false             # 节点可加删（draft→apply）
+  undeletable: false
+  connector: connector-ops/core-system-developer-loop   # 复用既有 connector 声明，不新增连接器
+  services:
+    involved: [developer-system]
+    mode: act
+  llm: {provider: openai-default, model: reasoning-tier, tier: high}
+  globalRuleRefs:
+    - rule/rule_eng
+    - rule/rule_doc
+    - rule/rule_ux
+    - systems/builtin/developer-system/verify-vlm-frontend.md
+    - systems/builtin/developer-system/verify-vlm-report.md
+  triggers:
+    events: {types: [DocApplied], minLevel: info}
+    timer: {enabled: false}
+  entryPoints:
+    - node: developer-system
+      phase: Executing
+      enabled: true
+      events: [DocApplied]
+      docTypes: [ImplDoc, VerifyDoc]     # 刻意不含 AcceptanceDoc——运行时临时文档不进 doc-apply 入口（R-VLM-9）
+      description: "前端改动（web/src/**、core_system/web/**、UI 文案/布局词形）经既有修复链进 verify；纯后端改动不强制截图。"
+  approval:
+    mode: agent
+    autoCriteria: "非破坏性前端改动、截图与 VLM 判定证据齐全时自动放行；涉及高敏权限或生产数据转人工"
+    maxRiskLevel: low
+  verification:                     # 既有 verify gate（onFail=retry-develop）——四条 required 条件，缺一即卡
+    mode: both
+    connector: connectops-code-audit
+    op: audit
+    onFail: retry-develop
+    conditions:
+      - {id: lint-rules, kind: code, title: "代码 Lint 与规则审核", command: "connectops-code-audit/audit", required: true}
+      - {id: vlm-screenshot, kind: probe, title: "起渲染面→逐屏截图（chrome-driverless 127.0.0.1:9223）", command: "chrome-driverless/screenshot@127.0.0.1:9223", required: true}
+      - {id: vlm-verdict, kind: agent, title: "VLM 判定改动是否真实生效：逐条 ok|fail + 理由 + 证据", command: "vlm/verify-visual", required: true}
+      - {id: vlm-acceptance-doc, kind: agent, title: "验收报告落库（AcceptanceDoc runtime，同名幂等）", command: "doc-write:AcceptanceDoc/global/acceptance-run<N>", required: true}
+  phases:
+    - {name: developer-system, phase: Executing, title: "1. 修复执行（developer-system agent）", unit: service, service: developer-system, op: develop, contextPassing: {previousRound: true, fields: [planItem, judge, issue]}}
+    - name: verify
+      phase: Verifying
+      title: "2. 验收（截图 + VLM 逐条判定；既有 verify 相位）"
+      unit: service
+      service: developer-system
+      op: acceptance
+      contextPassing: {previousRound: true, fields: [diff, verifyConditions]}
+      globalRuleRefs: [systems/builtin/developer-system/verify-vlm-frontend.md, systems/builtin/developer-system/verify-vlm-report.md]
+      config:
+        frontEndPaths: [web/src/**, core_system/web/**, "*.js", "*.css", "*.json"]   # R-VLM-1 命中即强制；纯后端豁免
+        screenshot: {required: true, channel: chrome-driverless, endpoint: "127.0.0.1:9223", scope: per-changed-screen, evidence: [url, size, at, src]}
+        vlm: {required: true, results: [ok, fail], per-change: true, failMeans: verify-blocked}
+        onFail: retry-develop
+        acceptanceDoc:
+          kind: AcceptanceDoc
+          scope: global
+          name: "acceptance-run<N>"
+          labels: {core/origin: workflow-engine, run: "<N>"}
+          category: runtime
+          mandatory: optional
+          exportDefault: false
+          writers: [agent]
+          appliesTo: ServiceInstance
+          admission: normal
+          deepLink: "#/doc/AcceptanceDoc/global/acceptance-run<N>"
+          coreCycle: false
+          retentionDays: 14
+    - name: report-archive
+      phase: Reporting
+      title: "3. 归档（复用 report-archive 通道：验收报告留痕 + 临时文档保留期）"
+      unit: agent
+      op: archive-report
+      provider: openai-default
+      modelTier: low
+      tools: [findings-read, doc-draft, tag-write]
+      globalRuleRefs: [systems/builtin/developer-system/verify-vlm-report.md]
+      config:
+        acceptanceDoc:
+          kind: AcceptanceDoc
+          name: "acceptance-run<N>"
+          labels: {core/origin: workflow-engine, run: "<N>"}
+          deepLink: "#/doc/AcceptanceDoc/global/acceptance-run<N>"
+          coreCycle: false
+          retentionDays: 14
+          lifeCycle: "run 终态归档后按保留期清理；不进 doc-apply/发布导出/mandatory 校验"
+  transitions:
+    - {from: Executing, on: advance, to: Verifying}
+    - {from: Verifying, on: advance, to: Reporting}
+    - {from: Verifying, on: retry-develop, to: Executing}    # VLM fail=verify 不通过→#39 retry-develop 回路
+  onEscalate: {action: pause, notify: bind-role}
+  onFailed:
+    backoff: 30s*2^n
+    maxAttempts: 3
+    rollbackPolicy: by-step
+    escalate: {to: root, notify: bind-role}
+  trustGate:
+    enabled: true
+    mode: code
+    verifierRef: "connectops-code-audit/verify-external"
+    onReject: ask
+  brakes: {cooldown: 2m, maxMutationsPerTick: 10, avoidRepeatFix: true}
+  regression:                        # 临时文档只管 BugDoc——AcceptanceDoc 不进核心循环 postActions
+    statusWriteback: true
+    bugDocPolicy: invalidate
+    cleanTempBugDoc: false
+    targetPhaseOnConverge: InSync
+    postActions:
+      - {id: bugdoc-lifecycle, kind: doc-lifecycle, targetDocType: BugDoc, action: invalidate, enabled: true, title: "临时 BugDoc 收尾处理"}
+      - {id: status-insync, kind: status-writeback, targetPhase: InSync, enabled: true, title: "回写 ServiceInstance.status.phase = InSync"}
+    reports: [DriftReport, SessionLog]   # 不含 AcceptanceDoc
