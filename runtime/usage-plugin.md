@@ -57,3 +57,8 @@ op 语义：`session-list`（时间窗/agent 过滤列会话）、`session-get`�
 | V3 | `usageRef` 缺席节点=空态文案，不伪造数值 |
 | V4 | `connectops-magpie` Apply 过 scheme 准入（`checkCredentialSource` 绿）；ConnectorOps 详情运行面 tab 三 op 可读 |
 | V5 | 全链零明文 secret；builtin-developer-system 契约零改动（git diff 佐证） |
+
+## 5. 落地进度台账（巡检，每 2h）
+
+- **2026-12-01 02:00（+08）**：issue #202 已被 loop 吃进（run 586 fanout 子链）；developer session 三段式实证=①contextPack 装配随载荷（run=586 degraded=false）②同会话多轮工具调用（1042 行）③session 收口 `[decision:done]` 带证据报告。**代码已落 origin/main**（批次 merge 99e4665）：`web/src/screens/devops-usage.js`+`devops-usage-status.js`+`web/test/devops-usage.test.mjs`（11 例锚 V1–V5）+`internal/usageplugin/{plugin,declaration}.go`+`internal/apiserver/routes_usage.go`；plugin 缺省 `enabled:false`（pages defaultOn:false 运行镜像）；commits c35c2a0/c670e72；V5=builtin 零 diff（4950c1a..HEAD systems/builtin/ 0 文件）。
+- **缺口（如实）**：①connectops-magpie ConnectorOps 对象**尚未 Apply**（cored 对象清单无此名）——V4 开；②connectops-magpie 小概念仓 gh 建仓未确认（本机 github API 间歇超时，下轮复查）；③运行面 V1（零出网）/V2（usage 卡渲染）待 console 部署后活体验证；④批次收口闸 run 595 suspended AwaitingApproval（merge 批 #194–#204 人审门）——非本链路阻塞，但 #202 入 main 已随 99e4665 落地，闸语义待下轮核对。
