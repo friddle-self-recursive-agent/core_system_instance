@@ -1,0 +1,17 @@
+apiVersion: core/v1
+kind: ServiceDesc
+metadata:
+  name: sybran-test-agent
+  scope: sybran-test-agent
+  labels: {domain: devtools}
+spec:
+  goalRef: system://sybran-test-agent/goal
+  descRef: system://sybran-test-agent/desc
+  externalRefs:
+    - {capabilities: [install]}
+  ops:
+    - {op: install-stand-user-system, params: {context: map}, idempotent: true, job: "stand-user-system 落地安装作业（2026-11-30 用户令；本机=203.0.113.131，本会话即在该机执行）。逐步执行：\n1. 取声明源：git clone https://github.com/friddle-self-recursive-agent/stand-user-system /home/friddle/sybran-agent/work/stand-user-system（目录已存在则 git -C 该目录 fetch && git checkout ebc93a0；克隆/检出失败=如实报告阻塞）。\n2. 装 LDAP 服务端：用内网镜像源（debianmirror.service.code27.cn 可用；sudo 可用）apt-get install -y slapd ldap-utils；凭据一律现读 /home/friddle/.dsh/secrets/stand-user-ldap.env（LDAP_ADMIN_PW/LDAP_USER_PW/LDAP_BASE_DN/LDAP_USER_ID），明文不落盘不回显；slapd admin 密码=LDAP_ADMIN_PW（slappasswd 哈希落配置），base dn=LDAP_BASE_DN（建议 dc=friddle,dc=local；已存在 slapd 配置则复用不重装不删除任何已有对象）。\n3. 导入 stand-user-system 服务对象：corectl apply 仓内 objects/providers 与 connector-ops 真实 scheme（objects/connectops-*、providers template）；连接器真实凭据落部署侧 secretstore/env 引用，绝不写入任何 git 仓文件（R-PUB-4）。\n4. 建目录用户：ldapadd 建 uid=$LDAP_USER_ID,ou=people,<base dn>（ou=people 缺席先建），userPassword 用 slappasswd 哈希（明文只在 ldapadd 运行时出现）。\n5. 验证：ldapsearch -x -H ldap://127.0.0.1:389 -D cn=admin,<base dn> -w $LDAP_ADMIN_PW -b <base dn> (uid=$LDAP_USER_ID)——bind+查询命中为验收；另 ss -ltn 确认 389 监听。\n6. 输出执行结论（装了什么/导入哪些对象/验证证据摘要/阻塞点），末行带 [decision:done]（任一步失败=[decision:blocked] 并点名哪步）。"}
+  instances:
+    - name: default
+      agentRefs: []
+status: {}

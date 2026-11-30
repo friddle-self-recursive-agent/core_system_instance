@@ -1,0 +1,53 @@
+# Workflow sybran-stand-user-install —— 用户自有第三方工作流（2026-11-30 落地安装令：
+# 在机器 203.0.113.131 上装 LDAP 服务端、导入 stand-user-system 服务、建用户 friddle.l；
+# 安装动作必须经 sybran-test-agent 身份执行——unit=service 派发链路，不直连装机）。
+#
+# 非内置声明面（同 sybran-release-update.yaml 口径：零 builtin 注册、零 reconcile 锚，
+# apply 落库即生效）。
+# 链路：corectl event publish 手动触发 GhIssueEvent（involved=Repository/stand-user-system，
+# dedup=唯一值；timer 调度修复前以事件驱动）→ 本 workflow 触发 → install
+# （unit=service 真执行：挂起 + session 拉起，宿主 service-session.sh 以 core-headless
+# 单轮会话执行，prompt 首行声明 service=sybran-test-agent 身份 + involved 载荷）。
+# 会话内动作清单（在 131 上）：
+#   ① apt 装 slapd+ldap-utils（deb，内网镜像源 debianmirror.service.code27.cn）；
+#   ② 设 admin 密码、建 base dn（建议 dc=friddle,dc=local，可按部署侧惯例调整）；
+#   ③ corectl apply 仓内 stand-user-system objects（providers+connector-ops 真实 scheme；
+#      真实凭据落部署侧 secretstore/env——R-PUB-4：真实值不入任何 git 仓）；
+#   ④ ldapadd 建用户 uid=friddle.l（userPassword 用 slappasswd 哈希，明文不落盘）；
+#   ⑤ ldapsearch 验证 bind+查询成功；⑥ 安装结果写 status 回报。
+# 边界注记：不删任何已有对象；不动 cored/corectl 二进制；新装 LDAP 组件+导入已声明服务+
+# 建目录用户，无删除/凭据外泄，低风险自动批准（approval.mode=agent）。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: sybran-stand-user-install
+  scope: global
+  labels:
+    core/origin: custom
+spec:
+  enabled: true
+  triggers:
+    events:
+      types: [GhIssueEvent]
+      minLevel: info
+  entryPoints:
+    - node: install
+      phase: Reporting
+      enabled: true
+      events: [GhIssueEvent]
+      description: "入口：GhIssueEvent（corectl event publish 手动触发，involved=Repository/stand-user-system）→ 派发 sybran-test-agent 执行 131 落地安装（受理首步落点=Reporting——StartRun 受理即 advance 一步，节点声明在落点相位才被执行面命中）"
+  approval:
+    mode: agent                     # 用户自有 workflow 自审批缺省；派发动作低风险
+    autoCriteria: "安装动作为新装 LDAP 组件与导入已声明的 stand-user-system 服务、创建目录用户，无删除/凭据外泄，低风险"
+    maxRiskLevel: low
+  phases:
+    - Idle                    # 受理起点相位（StartRun 首步=声明序列前进——起点必须在册）
+    - {name: install, phase: Reporting, title: "1. 派发 sybran-test-agent 落地安装（LDAP+服务导入+建用户）", unit: service, service: sybran-test-agent, op: install-stand-user-system, provider: openai-default, modelTier: low}
+  transitions:
+    - {from: Idle, on: advance, to: Reporting}   # 受理首步 Idle→Reporting 即落派发节点（挂起+session 拉起）
+  onEscalate: {action: pause, notify: bind-role}
+  onFailed:
+    backoff: 60s*2^n
+    maxAttempts: 3
+    rollbackPolicy: by-step
+    escalate: {to: root, notify: bind-role}
