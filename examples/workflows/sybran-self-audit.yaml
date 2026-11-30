@@ -1,0 +1,58 @@
+# Workflow sybran-self-audit —— 用户自有第三方工作流（2026-11-30 用户令「10 分钟 timer 自扫描→
+# 人审→approve 后提 gh issue」）。
+#
+# 用户裁决（头部权威注记）：自扫描发现问题【不直接提 gh】——先落本地 pending 条目，经人审批
+# （console 或 corectl，fieldManager=console:approve）发 ApprovalGranted 后才由 file-issues
+# 节点会话经 gh CLI 真提 issue；ApprovalRejected 则回 Idle 归档不提。
+# 链路：triggers.timer（10m，resync 同拍）→ Idle 受理 → audit（unit=service 派发
+# sybran-test-agent 自扫描会话：扫自身 workflow runs 进度/找 bug 与优化建议→写
+# ~/sybran-agent/audit/pending-<ts>.md；有值得提的→prompt 末 [decision:needs-approval]，
+# 无→[decision:clean]）→ 判断边分流：
+#   needs-approval → gate-approve（unit=gate, op=approval-check，phase=AwaitingApproval 挂起待人）
+#   clean          → InSync（收束终相位，本轮无可报项）
+# 人 approve → ApprovalGranted → Planning → file-issues（派发会话：读 pending 已批条目→
+#   . /home/friddle/.dsh/gh-token.env（若无则 gh auth status 确认）→ 经 gh CLI 向
+#   friddle-self-recursive-agent/<对应仓> 提 issue（标题 [sybran-audit] 前缀，正文含现象/建议/
+#   证据）→ 归档已提条目）→ advance 收束。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: sybran-self-audit
+  scope: global
+  labels:
+    core/origin: custom
+spec:
+  enabled: true
+  triggers:
+    timer:
+      enabled: true
+      interval: 10m
+      resync: 10m
+  entryPoints:
+    - node: audit
+      phase: Idle
+      enabled: true
+      events: [timer]
+      description: "入口：timer 10m 轮询→派发 sybran-test-agent 自扫描会话（runs 进度/bug/优化建议→pending-<ts>.md）→判断边分流 needs-approval / clean"
+  approval:
+    mode: human                     # 用户裁定：不直接提 gh，人 approve 后才提
+    maxRiskLevel: low
+  phases:
+    - Idle                    # 受理起点相位（StartRun 首步=声明序列前进——起点必须在册）
+    - {name: audit,         phase: Reporting,        title: "1. sybran-test-agent 自扫描（runs 进度/bug/建议→pending-<ts>.md，判断边回传）", unit: service, service: sybran-test-agent, op: self-audit, provider: openai-default, modelTier: low}
+    - {name: gate-approve,  phase: AwaitingApproval, title: "2. 人审批（console/corectl approve→ApprovalGranted 续行；Rejected 回 Idle）", unit: gate, op: approval-check, provider: openai-default, modelTier: low}
+    - {name: file-issues,   phase: Planning,         title: "3. 提 gh issue（读已批 pending 条目→gh CLI 提 [sybran-audit] issue→归档）", unit: service, service: sybran-test-agent, op: file-approved-issues, provider: openai-default, modelTier: low}
+    - InSync                  # 收束终相位（clean 分支本轮无可报项）
+  transitions:
+    - {from: Idle,             on: advance,           to: Reporting}   # 受理首步 Idle→Reporting 即落 audit 节点
+    - {from: Reporting,        on: needs-approval,    to: AwaitingApproval}   # 判断边：audit 会话有值得提的项
+    - {from: Reporting,        on: clean,             to: InSync}      # 判断边：本轮无可报项，收束
+    - {from: AwaitingApproval, on: ApprovalGranted,   to: Planning}    # 人 approve→续行提 issue
+    - {from: AwaitingApproval, on: ApprovalRejected,  to: Idle}        # 人驳回→不提，归 Idle
+    - {from: Planning,         on: advance,           to: InSync}      # 提完归档→收束
+  onEscalate: {action: pause, notify: bind-role}
+  onFailed:
+    backoff: 60s*2^n
+    maxAttempts: 3
+    rollbackPolicy: by-step
+    escalate: {to: root, notify: bind-role}
