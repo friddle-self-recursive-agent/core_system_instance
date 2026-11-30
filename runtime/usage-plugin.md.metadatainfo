@@ -1,0 +1,8 @@
+# 元数据侧车（R-DOC-6）：正文以同名 .md 为准；导出/GitHub 镜像保留
+tags:
+  - {tag: devops, tag_type: domain}
+  - {tag: magpie, tag_type: domain}
+  - {tag: plugin, tag_type: mech}
+  - {tag: connectops, tag_type: mech}
+  - {tag: usage, tag_type: surface}
+importance: 70
