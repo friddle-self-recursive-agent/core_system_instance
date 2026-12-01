@@ -25,7 +25,7 @@ spec:
   workservice: magpie
   workflow: builtin-devops-core          # 消费方=devops usage plugin（workflow 节点 session usage 深链）
   mode: http
-  trustLevel: internal                   # 只读统计，零外发内容
+  trustLevel: trusted                    # 只读统计，零外发内容（枚举=trusted|external——internal 不在枚举，Apply 实测拒绝）
   provider: openai-default               # 复用既有 Provider（baseUrl=magpie.tools.yicoson.cn）
   ops: [session-list, session-get, session-usage]
   config:
@@ -64,3 +64,4 @@ op 语义：`session-list`（时间窗/agent 过滤列会话）、`session-get`�
 - **缺口（如实）**：①connectops-magpie ConnectorOps 对象**尚未 Apply**（cored 对象清单无此名）——V4 开；②connectops-magpie 小概念仓 gh 建仓未确认（本机 github API 间歇超时，下轮复查）；③运行面 V1（零出网）/V2（usage 卡渲染）待 console 部署后活体验证；④批次收口闸 run 595 suspended AwaitingApproval（merge 批 #194–#204 人审门）——非本链路阻塞，但 #202 入 main 已随 99e4665 落地，闸语义待下轮核对。
 - **2026-12-01 06:00（+08）**：①connectops-magpie 小概念仓 **gh 建仓完成**（github.com/friddle-self-recursive-agent/connectops-magpie，private）并 push 声明首拍 `efb4a7c`（objects/connectorops-connectops-magpie.yaml=runtime §1 逐字镜像 + README 纪律）；②运行面核 `enabled:false / schemeAdmission:green` 维持、ConnectorOps 对象本体在册仍缺席（待 Apply）；③run 595 人审门仍挂；④131 ghwatch 拍失败与 curl 直连可达并存（间歇性，继续观察）。V2 仍留活体开关核验。
 - **2026-12-01 04:00（+08）**：cored 重启后 **usage 运行面已上线**：`GET /v1/usage/status`→`{enabled:false, defaultOn:false, schemeAdmission:green, ops:[session-list,session-get,session-usage], connector:connectops-magpie, provider:openai-default, tokenEnv:MAGPIE_GATEWAY_KEY, trustLevel:internal}`；`GET /v1/usage/session`（关）→`{state:off, reason:"usage 追踪未开启"}` 零出网——**V1 ✓、V3 ✓**；V4=声明准入 green+三 op 可读面 ✓（ConnectorOps 对象本体仍在册缺席，继续盯）；V2 留活体开关核验（巡检不代 toggle，遵守零请求约束）。**V5 ✓ 维持**。旁证：log 内 3 处 magpie 命中均为既有 approvaldiff LLM 通路（line 84-91），非 plugin。**环境缺口**：131 出网到 api.github.com 持续超时（ghwatch 连拍失败 0 发布）——新 issue 食入链路受阻；run 595 AwaitingApproval 人审门仍挂。
+- **2026-12-01 08:00（+08）**：**V4 ✓ 收口**——巡检 doc apply 把 connectops-magpie ConnectorOps 对象 Apply 落库（POST /v1/apply，fieldManager=patrol-doc-apply，DocApplied evt rv=1，对象在册 1 命中）；过程修一处声明 bug=trustLevel `internal` 不在 scheme 枚举 [trusted|external]（声明面三处同步改 trusted：本篇 §1、connectops-magpie 仓 objects/、core_design usage-plugin 设计行——枚举口径以 scheme 为准）。**V1–V5 状态：V1 ✓ V2 待活体开关（用户一句话即开）V3 ✓ V4 ✓ V5 ✓**。剩余非判据尾巴：run 595 人审门已超时转 failed（批次闸等待超时，非本链路）；131 ghwatch 间歇超时未愈。
