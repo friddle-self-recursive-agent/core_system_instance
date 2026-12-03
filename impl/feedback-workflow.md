@@ -1,8 +1,8 @@
 ---
 name: impl-feedback-workflow
 docType: ImplDoc
-scope: builtin-self-recursive-core
-ownerRefs: [{kind: ServiceDesc, name: builtin-self-recursive-core}]
+scope: builtin
+ownerRefs: [{kind: ServiceDesc, name: self-recursive-core}]
 ---
 # ImplDoc — 反馈修复闭环（=core-system-developer-loop 入口形态）
 
