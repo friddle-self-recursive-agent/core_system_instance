@@ -8,9 +8,17 @@
 # （§1.4 子 workflow 引用，entryNode: developer-system），本 workflow 只负责
 # 「枚举页面 → 逐页判设计符合度 → 汇总不满足项 → 引用修复」。
 #
-# 为什么引用 developer-system 而不是 doc-apply：审计产物是「哪几页不满足、差在哪」，
-# 已经等价于落稿后的修复要点（doc-apply 的活已在本链 triage 节点完成），再进 doc-apply
-# 会要求 planItem 上下文（fanout 锚）而缺席——从开发节点切入语义与实际上下文都对得上。
+# 执行面（2026-12-04 缺口收口；此前 enumerate-pages/triage/audit-report 是
+# unit=agent+executor=dsh，引擎只执行 executor=inner，节点落点即空转）：
+#   - enumerate-pages / audit-pages / triage = unit: nodeExecute + nodeExecute: page-audit
+#     （builtin 动作：enumerate=渲染面抓路由；run=逐页截图+指标+规则+VLM→VerifyReport；
+#      triage=读 VerifyReport→WorkflowPlan+decision）；
+#   - audit-report = unit: agent + executor: inner（引擎内置轻量 agent 落报告稿，真执行）；
+#   - dev-flow = unit: workflow 内联引用 builtin-devops-core（引擎 fanout/nested 面真拉起）。
+#
+# 触发面：timer（每天 03:00 语义，调度器按 interval=24h 生效）+ 人工点名
+# `POST /v1/workflows/daily-page-audit/runs`。不再订阅 LoopRequested——自循环冒烟事件
+# 不应等于一次全站审计（原声明会让每次 CLI loop 都误触发本链）。
 #
 # 判据来源（设计符合度不是拍脑袋）：
 #   ① 设计文档：WorkflowDesign / ImplDoc / 各 system 的 desc·goal（页面契约段）；
@@ -18,7 +26,8 @@
 #   ③ 实拍：chrome-driverless（127.0.0.1:9223）逐屏截图（R-DIM-2 证据口径）；
 #   ④ 判定：VLM 逐项 ok|fail + 理由 + 可指认证据（R-DIM-3），fail 即「不满足要求」。
 # 页面清单来源=控制台路由表（web/src/main.js routes）+ 各 scope 声明的页面（system.yaml
-# pages 段），两者并集去重——**不手写页面清单**（新增页面自动纳入，否则审计永远漏新页）。
+# pages 段），两者并集去重——**不手写页面清单**（新增页面自动纳入，否则审计永远漏新页）；
+# enumerate 动作从已渲染控制台的侧栏/站内链接抓取，声明 routes 只作必须项兜底。
 apiVersion: core/v1
 kind: Workflow
 metadata:
@@ -40,34 +49,33 @@ spec:
     model: reasoning-tier
     tier: high
     nodeMapping:
-      enumerate-pages: {tier: low,      model: flash-tier}
-      audit-pages:     {tier: high,     model: reasoning-tier}   # 视觉判定=高智商
-      triage:          {tier: standard, model: standard-tier}
-      dev-flow:        {tier: high,     model: reasoning-tier}   # 引用节点（子 run 执行）
-      audit-report:    {tier: low,      model: flash-tier}
+      enumerate-pages: {tier: low, model: flash-tier}
+      audit-pages: {tier: high, model: reasoning-tier} # 视觉判定=高智商
+      triage: {tier: standard, model: standard-tier}
+      dev-flow: {tier: high, model: reasoning-tier} # 引用节点（子 run 执行）
+      audit-report: {tier: low, model: flash-tier}
   globalRuleRefs:
     - rule/rule_ux
     - rule/rule_doc
     - systems/builtin/developer-system/verify-design-image.md
   triggers:
     events:
-      types: [LoopRequested]
-      minLevel: info
+      types: [] # 人工触发走 POST /v1/workflows/{name}/runs；不订阅 LoopRequested（避免自循环误触发）
     timer:
       enabled: true
       interval: 24h
-      cron: "0 3 * * *"      # 每天 03:00 一次（低峰；与 devops 巡检 10m 拍正交）
+      cron: "0 3 * * *" # 每天 03:00 一次（低峰；与 devops 巡检 10m 拍正交）
       resync: 24h
   logSource:
-    events: [LoopRequested]
+    events: []
     minLevel: info
     timer: {enabled: true, interval: 24h, cron: "0 3 * * *"}
   entryPoints:
-    - node: enumerate-pages
+    - node: entry
       phase: Idle
       enabled: true
-      events: [LoopRequested]
-      description: "入口：timer 每天 03:00 全量页面审计（也可人工 LoopRequested 点火跑一次）"
+      events: [TimerTick] # timer 调度源直投 run；人工触发由 manual run 面直投（不依赖事件）
+      description: "入口：timer 每天全量页面审计（人工点名 POST /v1/workflows/daily-page-audit/runs）"
   approval:
     mode: agent
     autoCriteria: "审计阶段只读不批；修复批由 builtin-devops-core 的审批闸判（单模块非破坏性改动、验收证据齐全则自批，涉及删数据/权限/生产配置转人工）"
@@ -78,30 +86,35 @@ spec:
     op: audit
     onFail: retry-develop
     conditions:
-      - {id: lint-rules,  kind: code,  title: "代码 Lint 与规则审核", command: "connectops-code-audit/audit", required: true}
+      - {id: lint-rules, kind: code, title: "代码 Lint 与规则审核", command: "connectops-code-audit/audit", required: true}
       - {id: design-image, kind: agent, title: "设计图像认证（设计图 vs 实拍逐屏 VLM 比对）", command: "certify-design-image", required: true}
   phases:
-    - {name: enumerate-pages, phase: Idle,        title: "1. 枚举功能页面（控制台路由表 + 各 scope 声明页面并集）", unit: agent, executor: dsh, op: enumerate-pages, outputs: [PlanDoc], entryEvents: [LoopRequested]}
+    # Idle=入口相位（gate 控制节点，不执行）——引擎受理首步先沿 advance 离开 Idle，
+    # 落点 Analyzing 才是真执行单元；把 enumerate 放 Idle 会被首步 advance 机械越过。
+    - {name: entry, phase: Idle, title: "0. 入口（timer 到点 / 人工点名）", unit: gate}
+    - {name: enumerate-pages, phase: Analyzing, title: "1. 枚举功能页面（渲染面抓取站内路由 + 声明 routes 并集）", unit: nodeExecute, nodeExecute: page-audit, op: enumerate, params: {baseURL: "http://127.0.0.1:36711/", crawl: true, maxPages: 12}, entryEvents: [TimerTick]}
     # 交付物=VerifyReport 对象（2026-12-04 用户令：输出契约进 scheme，不再裸 JSON）——
     # 形状由 core/scheme.yaml 的 kind: VerifyReport 校验；模板=VerifyReport/global/builtin-verify-report。
-    # 执行面=引擎内置动作 page-audit（nodeExecute builtin）：起 chrome-headless-shell（CDP）→逐路由
-    # 截图+量化指标→规则判定（白屏/溢出/裁切/小字/运行时报错）+VLM 判定（设计符合度）→VerifyReport 落库。
-    # 不再依赖 dsh 会话：这条链自己就能跑完（节点声明 unit=nodeExecute 即由引擎挂起+派发+续行）。
-    - {name: audit-pages,     phase: Analyzing,   title: "2. 逐页审计（渲染面→逐屏截图→规则+VLM 对照设计文档/设计图，逐项 ok|fail）", unit: nodeExecute, nodeExecute: page-audit, op: run, outputs: [VerifyReport], params: {baseURL: "http://127.0.0.1:36711/", routes: ["#/", "#/events", "#/task/global/req-page-audit-executor"], waitMs: 2500, maxPages: 12, template: VerifyReport/global/builtin-verify-report}, globalRuleRefs: [rule/rule_ux, systems/builtin/developer-system/verify-design-image.md]}
-    - {name: triage,          phase: Planning,    title: "3. 汇总不满足项→修复计划（逐页逐项，带证据与差在哪）", unit: agent, executor: dsh, op: triage-audit, outputs: [WorkflowPlan]}
+    # 执行面=引擎内置动作 page-audit（nodeExecute builtin）：起 chrome-headless-shell（CDP）→
+    # 逐路由截图+量化指标→规则判定（白屏/溢出/裁切/小字/运行时报错）+VLM 判定（设计符合度）
+    # →VerifyReport 落库。routes 由 enumerate 节点经 run 上下文账注入（bridge routeMemoKey）。
+    - {name: audit-pages, phase: Planning, title: "2. 逐页审计（渲染面→逐屏截图→规则+VLM 对照设计文档/设计图，逐项 ok|fail）", unit: nodeExecute, nodeExecute: page-audit, op: run, outputs: [VerifyReport], params: {baseURL: "http://127.0.0.1:36711/", routesFromMemo: true, crawl: true, waitMs: 2500, maxPages: 12, template: VerifyReport/global/builtin-verify-report}, globalRuleRefs: [rule/rule_ux, systems/builtin/developer-system/verify-design-image.md]}
+    # 汇总=读 VerifyReport 落 WorkflowPlan；全合规 decision=all-compliant 直达报告，
+    # 有任何 fail/evidence_missing=空词机械 advance 进修复。
+    - {name: triage, phase: Executing, title: "3. 汇总不满足项→修复计划（逐页逐项，带证据与差在哪）", unit: nodeExecute, nodeExecute: page-audit, op: triage, outputs: [WorkflowPlan], params: {workflow: daily-page-audit}}
     # 4. 修复与验证一律引用开发流程本体（不在这里重复声明 develop/verify/deploy）
-    - {name: dev-flow,        phase: Executing,   title: "4. 修复并验证（引用 builtin-devops-core：开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: developer-system}
-    - {name: audit-report,    phase: Reporting,   title: "5. 审计报告（合规页 N / 不满足页 M / 修复结果）", unit: agent, executor: inner, op: archive-report, tools: [findings-read, doc-draft, tag-write], globalRuleRefs: [rule/rule_doc]}
+    - {name: dev-flow, phase: Deploying, title: "4. 修复并验证（引用 builtin-devops-core：开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: developer-system}
+    - {name: audit-report, phase: Reporting, title: "5. 审计报告（合规页 N / 不满足页 M / 修复结果）", unit: agent, executor: inner, op: archive-report, tools: [findings-read, doc-draft, tag-write], globalRuleRefs: [rule/rule_doc]}
   transitions:
-    - {from: Idle,      on: advance,          to: Analyzing}
-    - {from: Idle,      on: "entry:LoopRequested", to: Analyzing}
-    - {from: Analyzing, on: advance,          to: Planning}
+    - {from: Idle, on: advance, to: Analyzing}
+    - {from: Analyzing, on: advance, to: Planning}
+    - {from: Planning, on: advance, to: Executing}
     # 判断边：全部页面合规=不必打扰开发流程，直达报告（审计的价值是「有问题才修」）
-    - {from: Planning,  on: all-compliant,    to: Reporting}
-    - {from: Planning,  on: advance,          to: Executing}
+    - {from: Executing, on: all-compliant, to: Reporting}
+    - {from: Executing, on: advance, to: Deploying}
     # join：引用节点建一条嵌套 run，子 run 终态后续行
-    - {from: Executing, on: fanout-complete,  to: Reporting}
-    - {from: Executing, on: advance,          to: Reporting}
+    - {from: Deploying, on: fanout-complete, to: Reporting}
+    - {from: Deploying, on: advance, to: Reporting}
   onEscalate: {action: pause, notify: bind-role}
   onFailed:
     backoff: 30s*2^n
@@ -113,7 +126,7 @@ spec:
     mode: code
     verifierRef: "connectops-code-audit/verify-external"
     onReject: ask
-  brakes: {cooldown: 12h, maxMutationsPerTick: 6, avoidRepeatFix: true}   # 一天一趟，冷却收紧到 12h 防重复点火
+  brakes: {cooldown: 12h, maxMutationsPerTick: 6, avoidRepeatFix: true} # 一天一趟，冷却收紧到 12h 防重复点火
   regression:
     statusWriteback: true
     bugDocPolicy: invalidate
@@ -121,5 +134,5 @@ spec:
     targetPhaseOnConverge: InSync
     postActions:
       - {id: bugdoc-lifecycle, kind: doc-lifecycle, targetDocType: BugDoc, action: invalidate, enabled: true, title: "临时 BugDoc 收尾（审计发现的缺陷单）"}
-      - {id: status-insync,    kind: status-writeback, targetPhase: InSync, enabled: true, title: "回写 ServiceInstance.status.phase = InSync"}
+      - {id: status-insync, kind: status-writeback, targetPhase: InSync, enabled: true, title: "回写 ServiceInstance.status.phase = InSync"}
     reports: [DriftReport, SessionLog]

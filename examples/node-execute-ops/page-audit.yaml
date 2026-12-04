@@ -1,0 +1,18 @@
+# NodeExecuteOps/global/page-audit —— 页面审计 builtin 动作声明（node-execute.md v2）。
+# 引擎 unit=nodeExecute 节点按名查本声明：builtin=随 core 编译的动作，无对外通道/授权协议。
+# ops 与 cmd/cored/nodeexecute_bridge.go 的 RegisterBuiltin 一一对应：
+#   run=逐页截图+指标+规则/VLM→VerifyReport；enumerate=抓站内路由；triage=读报告→WorkflowPlan+decision。
+apiVersion: core/v1
+kind: NodeExecuteOps
+metadata:
+  name: page-audit
+  scope: global
+  labels:
+    core/origin: builtin
+    role: page-audit
+spec:
+  name: page-audit
+  schemeMode: optional
+  implementation:
+    type: builtin
+  ops: [run, enumerate, triage]
