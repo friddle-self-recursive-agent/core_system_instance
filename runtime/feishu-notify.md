@@ -68,6 +68,9 @@ Event（ApprovalNeeded / Escalate / NeedsHuman / HeartbeatLost / SessionStalled�
 
 ## 5. 边界与余量
 
+- **归属（R-ENG-3 本次豁免）**：驱动与 `lark-cli` 随 `core_system_workservice` 打包（builtin
+  最小驱动），未拆独立 `connectops-feishu` 仓——本次任务范围限定 workservice + instance，
+  且 cli 传输面需与 cored 同编译批次演进；独立仓迁移列为后续（届时本包只留契约适配）。
 - Notification 对象当前是**声明面**：引擎的送达路由以 scheme dispatch `notification/*` 为准；
   Notification 的 `on/route` 尚未被引擎逐实例解析（declared-deferred，与既有实现同口径）。
 - 单接收方（部署侧 env）/ 单通道；重试、降级、静默窗口仍按 notification.md declared-deferred。
