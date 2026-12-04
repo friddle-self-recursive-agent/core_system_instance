@@ -82,7 +82,9 @@ spec:
       - {id: design-image, kind: agent, title: "设计图像认证（设计图 vs 实拍逐屏 VLM 比对）", command: "certify-design-image", required: true}
   phases:
     - {name: enumerate-pages, phase: Idle,        title: "1. 枚举功能页面（控制台路由表 + 各 scope 声明页面并集）", unit: agent, executor: dsh, op: enumerate-pages, outputs: [PlanDoc], entryEvents: [LoopRequested]}
-    - {name: audit-pages,     phase: Analyzing,   title: "2. 逐页审计（起渲染面→逐屏截图→VLM 对照设计文档/设计图，逐项 ok|fail）", unit: agent, executor: dsh, op: audit-pages, outputs: [VerifyDoc], globalRuleRefs: [rule/rule_ux, systems/builtin/developer-system/verify-design-image.md]}
+    # 交付物=VerifyReport 对象（2026-12-04 用户令：输出契约进 scheme，不再裸 JSON）——
+    # 形状由 core/scheme.yaml 的 kind: VerifyReport 校验；模板=VerifyReport/global/builtin-verify-report。
+    - {name: audit-pages,     phase: Analyzing,   title: "2. 逐页审计（起渲染面→逐屏截图→VLM 对照设计文档/设计图，逐项 ok|fail）", unit: agent, executor: dsh, op: audit-pages, outputs: [VerifyReport], params: {template: VerifyReport/global/builtin-verify-report, reportName: "verify-report-run<run>"}, globalRuleRefs: [rule/rule_ux, systems/builtin/developer-system/verify-design-image.md]}
     - {name: triage,          phase: Planning,    title: "3. 汇总不满足项→修复计划（逐页逐项，带证据与差在哪）", unit: agent, executor: dsh, op: triage-audit, outputs: [WorkflowPlan]}
     # 4. 修复与验证一律引用开发流程本体（不在这里重复声明 develop/verify/deploy）
     - {name: dev-flow,        phase: Executing,   title: "4. 修复并验证（引用 builtin-devops-core：开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: developer-system}
