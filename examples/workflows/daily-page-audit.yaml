@@ -84,7 +84,10 @@ spec:
     - {name: enumerate-pages, phase: Idle,        title: "1. 枚举功能页面（控制台路由表 + 各 scope 声明页面并集）", unit: agent, executor: dsh, op: enumerate-pages, outputs: [PlanDoc], entryEvents: [LoopRequested]}
     # 交付物=VerifyReport 对象（2026-12-04 用户令：输出契约进 scheme，不再裸 JSON）——
     # 形状由 core/scheme.yaml 的 kind: VerifyReport 校验；模板=VerifyReport/global/builtin-verify-report。
-    - {name: audit-pages,     phase: Analyzing,   title: "2. 逐页审计（起渲染面→逐屏截图→VLM 对照设计文档/设计图，逐项 ok|fail）", unit: agent, executor: dsh, op: audit-pages, outputs: [VerifyReport], params: {template: VerifyReport/global/builtin-verify-report, reportName: "verify-report-run<run>"}, globalRuleRefs: [rule/rule_ux, systems/builtin/developer-system/verify-design-image.md]}
+    # 执行面=引擎内置动作 page-audit（nodeExecute builtin）：起 chrome-headless-shell（CDP）→逐路由
+    # 截图+量化指标→规则判定（白屏/溢出/裁切/小字/运行时报错）+VLM 判定（设计符合度）→VerifyReport 落库。
+    # 不再依赖 dsh 会话：这条链自己就能跑完（节点声明 unit=nodeExecute 即由引擎挂起+派发+续行）。
+    - {name: audit-pages,     phase: Analyzing,   title: "2. 逐页审计（渲染面→逐屏截图→规则+VLM 对照设计文档/设计图，逐项 ok|fail）", unit: nodeExecute, nodeExecute: page-audit, op: run, outputs: [VerifyReport], params: {baseURL: "http://127.0.0.1:36711/", routes: ["#/", "#/events", "#/task/global/req-page-audit-executor"], waitMs: 2500, maxPages: 12, template: VerifyReport/global/builtin-verify-report}, globalRuleRefs: [rule/rule_ux, systems/builtin/developer-system/verify-design-image.md]}
     - {name: triage,          phase: Planning,    title: "3. 汇总不满足项→修复计划（逐页逐项，带证据与差在哪）", unit: agent, executor: dsh, op: triage-audit, outputs: [WorkflowPlan]}
     # 4. 修复与验证一律引用开发流程本体（不在这里重复声明 develop/verify/deploy）
     - {name: dev-flow,        phase: Executing,   title: "4. 修复并验证（引用 builtin-devops-core：开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: developer-system}
