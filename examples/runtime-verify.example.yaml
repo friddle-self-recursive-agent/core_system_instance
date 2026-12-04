@@ -1,0 +1,13 @@
+# runtime.verify —— Verify 硬 gate 的实例侧配置（2026-12-04）
+#
+# 放到实例 scheme 的 spec.runtime 下（**不要**放进 core_design 的 global scheme：
+# target 是"这台机器上的哪个目录"，属部署事实，不是规则）。
+#
+# 优先级：CLI/env（--verify-target / CORE_SYSTEM_VERIFY_TARGET）> 本配置 > 空（gate 关）。
+runtime:
+  verify:
+    # 被审目录（connectops-code-audit 会在这里跑 ruleChecks）
+    target: /home/friddle/Project/self-recursive-agent/core_system_workservice
+    # onFail: block  —— findings 非空/unbound 时卡 Verify（当前实现语义）
+    # onFail: warn   —— 只记 findings 不卡（后续可加）
+    onFail: block
