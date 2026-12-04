@@ -29,6 +29,11 @@ Event（ApprovalNeeded / Escalate / NeedsHuman / HeartbeatLost / SessionStalled�
 - **声明/运行时分离**（provider.md 规则 2/6）：app_id/app_secret 只以 `secret:feishu/*`
   引用出现在对象面；真实值只存部署侧秘密库（`--secrets-db` / `env:CORE_SECRETS_DB`）。
   接收方 open_id 不进公开仓：只存部署侧 env 或 User 对象绑定字段。
+- **推送白名单**（2026-12-04 03:57 用户令「默认不推送 event」）：cored 送达面默认白名单为空=
+  任何事件都不外发。要让 workflow 人注意事件真正走飞书，部署侧须显式设
+  `CORE_SYSTEM_NOTIFY_PUSH_EVENTS=ApprovalNeeded,Escalate,HeartbeatLost,SessionStalled`
+  （与 `Notification/global/workflow-im.spec.on.events` 对齐）。未配置=链路在位但按用户令
+  不打扰（这是缺省，不是断链）；出站桥/连接器本身仍可用 `notify-send`/`outbound` 直接验证。
 
 ## 2. ConnectorOps op 集
 
@@ -63,7 +68,7 @@ Event（ApprovalNeeded / Escalate / NeedsHuman / HeartbeatLost / SessionStalled�
 | `lark-cli` ops 信封真实投递 | ✅ | `notify-send` 返回 `messageId=om_…`（飞书侧收到） |
 | `lark-cli outbound` 信封真实投递 | ✅ | 出站信封 → `messageId=om_…` |
 | ConnectorOps cli 通道（cored 调试面） | ✅ | `POST /v1/connectops/connectops-feishu/contact-resolve`、`/notify-send` 均返回真实结果 |
-| 生产通知端到端 | ✅ | 注入 `ApprovalNeeded` → 送达投影 `delivery=936 status=sent attempts=1`（`GET /v1/notifications/deliveries`），飞书侧收到 |
+| 生产通知端到端 | ✅ | 注入 `ApprovalNeeded` → 送达投影 `delivery=936 status=sent attempts=1`（`GET /v1/notifications/deliveries`），飞书侧收到（产生于推送白名单缺省放开前；当前默认不推送，按 §1 显式配置后同链路可用） |
 | 单元/构建 | ✅ | `go build ./...`、`go vet`、`go test ./connectors/feishu` 通过；全仓测试仅 2 例既有失败（`TestI36InboxDigestLocale`/`TestInboxPendingRowsInItems`，父提交同败） |
 
 ## 5. 边界与余量
