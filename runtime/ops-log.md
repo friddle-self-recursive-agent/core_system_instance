@@ -59,10 +59,15 @@ approval_log (ts, approval_id, obj, decision, judged_by, field_manager, resource
              -- approval_log=审批判定流水——审计问"谁批了什么何时决"不再靠 field_manager 字符串考古）。
              -- 账面非权威：落账失败不翻转写路径结果（stderr 注记，DB 可重建）；不参与 §3 对账不变量。
 escalate_log (ts, from_workflow, reason, chain_depth)
-draft        (kind, scope, name, content, field_manager, reason_ref, base_rv, created_at, updated_at)
+draft        (kind, scope, name, content, field_manager, reason_ref, summary, base_rv,
+              anchor, superseded_by, superseded_at, supersede_reason, supersede_by,
+              created_at, updated_at)
              -- PRIMARY KEY (kind, scope, name)；v0.10：草稿缓存持久化面（apply.md §1 编辑与
              -- 发布分离）——随 --ops-db 持久化部署决策一并注入：给定 --ops-db=落稿/弃稿写穿
-             -- 本表 + cored 启动恢复；缺省内存语义不变（重启即清，草稿可重放）
+             -- 本表 + cored 启动恢复；缺省内存语义不变（重启即清，草稿可重放）。
+             -- v0.67（req-proposal-discuss-and-reapply）：anchor=同源锚（空=按 kind/scope/name
+             -- 退化；同 anchor 多稿 apply 前须经 supersede 收敛）；superseded_by 非空=已作废
+             -- （stale 稿物理保留可审计，apply 面 409 拒绝；superseded_at/reason/by=作废留痕）
  session_heartbeat (session_id PK, ts, phase, last_action, task_name, long_task, heal_attempts, healed_at, state, updated_at)
               -- v0.54（KI-003 会话活性账面，agent-session.md §7/§8）：心跳=upsert 即续租（watchdog
               -- 扫描键=updated_at < now-阈值=停滞候选）；state ∈ {live, suspected-stall（判定态词=
