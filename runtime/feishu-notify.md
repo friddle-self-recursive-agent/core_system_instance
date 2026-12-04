@@ -31,7 +31,7 @@ Event（ApprovalNeeded / Escalate / NeedsHuman / HeartbeatLost / SessionStalled�
   接收方 open_id 不进公开仓：只存部署侧 env 或 User 对象绑定字段。
 - **推送白名单**（2026-12-04 03:57 用户令「默认不推送 event」）：cored 送达面默认白名单为空=
   任何事件都不外发。要让 workflow 人注意事件真正走飞书，部署侧须显式设
-  `CORE_SYSTEM_NOTIFY_PUSH_EVENTS=ApprovalNeeded,Escalate,HeartbeatLost,SessionStalled`
+  `CORE_SYSTEM_NOTIFY_PUSH_EVENTS=ApprovalNeeded,NeedsHuman,Escalate,HeartbeatLost,SessionStalled`
   （与 `Notification/global/workflow-im.spec.on.events` 对齐）。未配置=链路在位但按用户令
   不打扰（这是缺省，不是断链）；出站桥/连接器本身仍可用 `notify-send`/`outbound` 直接验证。
 
@@ -65,8 +65,8 @@ Event（ApprovalNeeded / Escalate / NeedsHuman / HeartbeatLost / SessionStalled�
 | 判据 | 结果 | 证据 |
 |---|---|---|
 | 飞书凭据可用 | ✅ | tenant token `code=0`；目录解析到 `User` 的飞书 open_id |
-| `lark-cli` ops 信封真实投递 | ✅ | `notify-send` 返回 `messageId=om_…`（飞书侧收到） |
-| `lark-cli outbound` 信封真实投递 | ✅ | 出站信封 → `messageId=om_…` |
+| `lark-cli` ops 信封真实投递 | ✅ | `notify-send` 返回 `messageId=om_x100b7e12d14aed0cb08ec4ac9509dc9`（2026-12-04T07:21Z，cored connectops 调试面；飞书侧收到） |
+| `lark-cli outbound` 信封真实投递 | ✅ | 出站信封 → `messageId=om_x100b7e12ed2e9cb8cf6777437addf58`（2026-12-04T07:22Z；飞书侧收到） |
 | ConnectorOps cli 通道（cored 调试面） | ✅ | `POST /v1/connectops/connectops-feishu/contact-resolve`、`/notify-send` 均返回真实结果 |
 | 生产通知端到端 | ✅ | 注入 `ApprovalNeeded` → 送达投影 `delivery=936 status=sent attempts=1`（`GET /v1/notifications/deliveries`），飞书侧收到（产生于推送白名单缺省放开前；当前默认不推送，按 §1 显式配置后同链路可用） |
 | 单元/构建 | ✅ | `go build ./...`、`go vet`、`go test ./connectors/feishu` 通过；全仓测试仅 2 例既有失败（`TestI36InboxDigestLocale`/`TestInboxPendingRowsInItems`，父提交同败） |
