@@ -63,6 +63,8 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-user-system}]
 | U2 | 组→role 映射 Rule：权限系统 role 持有者=LDAP 组投影 | 改 LDAP 组 → 一轮同步 → role 变化可观测 |
 | U3 | feishu Provider：userid-lookup 打通（映射率统计） | 映射覆盖率 ≥95%（未映射=Event warn） |
 
+> 2026-12-04：飞书发送通道已由 `connectops-feishu`（cli=`lark-cli`）+ `Provider/global/feishu` 接线落地，见 [runtime/feishu-notify.md](../runtime/feishu-notify.md)；本文件其余用户系统能力仍为设计。
+
 ## 4. 可行性分析（逐组件）
 
 | 组件 | 评级 | 风险/约束 | 缓解 |

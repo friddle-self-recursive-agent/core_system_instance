@@ -32,6 +32,7 @@
 | [runtime/install-service.md](runtime/install-service.md) | install 流程：GitHub org 找 template→WorkServiceTemplate→询问→安装 |
 | [runtime/bootstrap-machine.md](runtime/bootstrap-machine.md) | 自举机与双 dsh profile 分工（core-system 自举 / 第二 profile 接入） |
 | [runtime/event-bus.md](runtime/event-bus.md) | 内置 Event 分发扩展：Kafka 总线（通知用，非真相源）+ 飞书通知到账号（A59） |
+| [runtime/feishu-notify.md](runtime/feishu-notify.md) | 飞书通知接线（已落地）：workflow/notification → connectops-feishu（cli，lark-cli）→ 飞书；凭据引用式、回执 status=sent |
 | [runtime/cross-agent.md](runtime/cross-agent.md) | dsh 跨 agent 调用（ctx.agents / typert 网关）+ 跨 Agent 协议 v0.1（ConnectorOps agent-comm：最小信封+四原语） |
 
 ## 其他
