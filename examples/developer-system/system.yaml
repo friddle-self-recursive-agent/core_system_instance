@@ -37,7 +37,12 @@ spec:
       params: {context: map, conditions: "[]map"}
       idempotent: false
       job: |-
-        验收作业（逐条解释执行 verification.conditions）：在开发目录对每条 condition 逐一执行并记录证据（命令+输出摘要）；全部通过输出 [decision:done]，任一不通过 [decision:blocked] 并说明是哪条、差在哪。
+        验收作业（逐条执行 verification.conditions 并记录证据）。**硬约束（违反即视为未完成）**：
+        1. 禁止过程性叙述（不要出现 "Let's…" "Wait…" "maybe…" 这类自我辩论），只输出执行与结论；
+        2. 最多 6 步；每步格式固定为 `- <condition> | 命令=<cmd> | 结果=<ok|fail> | 证据=<摘要≤120字>`；
+        3. **证据缺失即判 blocked**：拿不到 diff / 命令失败 / 目标不可达，立即输出 [decision:blocked] 并写明缺哪条、缺什么，不要继续找；
+        4. 最后一行必须是 `[decision:done]` 或 `[decision:blocked]`，二者只能出现一个；
+        5. 没有该末行标记视为 blocked（引擎按未完成处理）。
   instances:
     - name: ci
       agentRefs: [agent/ci-repair-agent]
