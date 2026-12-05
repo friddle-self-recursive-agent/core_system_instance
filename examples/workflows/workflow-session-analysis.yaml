@@ -1,0 +1,92 @@
+# workflow-session-analysis —— 每 10 条 run 终态触发一次「最近 run 的 agent 节点 session 上下文 + workflow 流程」分析 → 优化报告落稿。
+#
+# 2026-12-05 用户令（原文）：
+#   「参考 daily-page-audit 创造一个 workflow-session-analysis，也是分析最近的 workflow 的
+#     run 中 agent 节点的 session 上下文。以及 workflow 流程。看看有什么优化提交报告。
+#     触发条件是 10 条 run 结束。」
+#
+# 定位：这是**观测分析链**，不是修复链——只产出报告（VerifyReport 对象），不直接改代码/文档；
+# 发现的问题走既有修复入口（gh-issue / developer 循环由人或巡检链裁决下发），本链不重复声明开发面。
+#
+# 触发面（引擎侧 2026-12-05 同批落地）：
+#   RunLog 批终态扫描（cmd/cored 仓 internal/workflow/runbatch.go）——终态=converged∨failed
+#   （cancelled/rejected 语义落 failed 词形），进程内「非终态→终态」迁移每跨 10 的倍数自产
+#   RunBatchDone 事件（dedup=run-batch:<n>，route 定向本 workflow）——engine 事件非 timer，
+#   本链 triggers 只声明 events，无 timer（与 daily-page-audit 的 24h cron 正交）。
+#   人工点火：LoopRequested 入口保留（entryPoints 双事件）。
+#
+# 分析读源（agent 节点按「不猜测」纪律现读，缺席字段留空不编造）：
+#   ① run 投影：/v1/runs run 轨迹（相位/节点/时长/终态/History）；
+#   ② session 上下文：SessionLog 对象（#276 raw 会话落稿——agent 节点 session 原文、
+#      briefing keys、token/时长若在册）+ internal/apiserver routes_run_trace 面；
+#   ③ 流程面：WorkflowPlan / DocumentDiff / 审批闸行 / fanout SubRuns 拓扑。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: workflow-session-analysis
+  scope: global
+  labels:
+    core/origin: custom
+    role: analysis-loop
+    domain: observability
+spec:
+  enabled: true
+  immutableNodes: false
+  undeletable: false
+  services:
+    involved: [core_system]
+    mode: observe
+  llm:
+    provider: openai-default
+    model: reasoning-tier
+    tier: high
+    nodeMapping:
+      collect-runs:      {tier: low,      model: flash-tier}      # 枚举与拉取=机械活
+      session-analysis:  {tier: high,     model: reasoning-tier}  # 归因分析=高智商
+      report:            {tier: standard, model: standard-tier}
+  globalRuleRefs:
+    - rule/rule_doc
+  triggers:
+    events:
+      types: [RunBatchDone, LoopRequested]
+      minLevel: info
+  logSource:
+    events: [RunBatchDone, LoopRequested]
+    minLevel: info
+  entryPoints:
+    - node: collect-runs
+      phase: Idle
+      enabled: true
+      events: [RunBatchDone, LoopRequested]
+      description: "入口：每 10 条 run 终态自动触发（RunBatchDone）；也可人工 LoopRequested 点火分析一轮"
+  approval:
+    mode: agent
+    autoCriteria: "分析链只读不出改动作——无审批闸需求；报告落稿为 runtime 文档默认不导出，风险=低"
+    maxRiskLevel: low
+  phases:
+    # 1. 枚举最近一批终态 run（≤10 条：run 号/workflow/相位轨迹/终态/时长），并逐 run 拉取
+    #    agent 节点 session 上下文（SessionLog 原文路径/大小/verdict/blocked 因由/token 若在册）。
+    - {name: collect-runs,     phase: Idle,      title: "1. 收集最近 ≤10 条终态 run 及其 agent 节点 session 上下文", unit: agent, executor: dsh, op: collect-session-runs, outputs: [PlanDoc], entryEvents: [RunBatchDone]}
+    # 2. 归因分析：token 消耗分布、blocked 聚类因由、contextPack 命中率、workflow 流程瓶颈
+    #    （哪类节点空转/重复探索/verify 白跑/judge 缺席），产出优化建议清单（每条带证据与预期收益）。
+    - {name: session-analysis, phase: Analyzing, title: "2. session 上下文与流程瓶颈归因（token/blocked 聚类/流程优化点）", unit: agent, executor: dsh, op: analyze-sessions, outputs: [VerifyReport], contextPassing: {previousRound: true, fields: [planItem]}}
+    # 3. 报告落稿：VerifyReport 对象（形状由 core/scheme.yaml kind: VerifyReport 校验，
+    #    模板=VerifyReport/global/builtin-verify-report；runtime 类默认不导出）——
+    #    发现的 bug 级问题由读者走 gh-issue/developer 循环，本链不直接派发修复。
+    - {name: report,           phase: Reporting, title: "3. 分析报告落稿（VerifyReport：发现/证据/优化建议/预期收益）", unit: agent, executor: inner, op: archive-report, tools: [findings-read, doc-draft, tag-write], globalRuleRefs: [rule/rule_doc]}
+  transitions:
+    - {from: Idle,      on: advance, to: Analyzing}
+    - {from: Idle,      on: "entry:RunBatchDone", to: Analyzing}
+    - {from: Idle,      on: "entry:LoopRequested", to: Analyzing}
+    - {from: Analyzing, on: advance, to: Reporting}
+    # 判断边：样本不足/无有效观测=诚实空报告直达落稿（分析的价值是「有料才写」，不编造）
+    - {from: Analyzing, on: no-findings, to: Reporting}
+  onEscalate: {action: pause, notify: bind-role}
+  onFailed:
+    backoff: 30s*2^n
+    maxAttempts: 2
+    rollbackPolicy: by-step
+    escalate: {to: root, notify: bind-role}
+  # 分析链冷却：防 RunBatchDone 风暴下连续空转（每 10 条终态一笔，正常节拍 ~小时级；30m 内
+  # 重复触发直接合并——报告按最近一批现读，合并不丢样本）
+  brakes: {cooldown: 30m, maxMutationsPerTick: 2, avoidRepeatFix: true}
