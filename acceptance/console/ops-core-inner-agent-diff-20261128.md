@@ -21,7 +21,7 @@
 2. verdict 块标量缺换行→yaml line13 解析失败；
 3. main typed-nil Secrets 穿接口→nil 指针 store.Secret panic（真 nil 接口走缺口可见）；
 4. Provider models 词形（seq）+modelTiers（真名映射 taskModelMapping）；
-5. magpie.ListenAll.cn DNS 不通→hosts 固定 203.0.113.220；443 SNI 不认→切 magpie.tools.<yicoson-domain>（dsh 同源端点）；
+5. magpie.ListenAll.cn DNS 不通→hosts 固定 deployment-host；443 SNI 不认→切 magpie.tools.<yicoson-domain>（dsh 同源端点）；
 6. 网关 flash 档 502（=BugDoc #3 在册病）→Generator 502/503 退避重试×2；
 7. 判决片独立注水（稿消费后 diff 缺席时判决最有用）。
 
