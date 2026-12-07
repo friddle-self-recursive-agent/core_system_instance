@@ -107,8 +107,13 @@ spec:
     - {name: agent-judge,      phase: Analyzing,        title: "2. Agent 判断（或产出 BugDoc）", unit: agent,      op: judge-issue,  provider: openai-default, modelTier: high,     refRules: [rule/rule_eng, rule/rule_doc]}
     - {name: approval-gate,    phase: AwaitingApproval, title: "3. 审批 / 自动判断审批",     unit: gate,       op: approval-check}
     - {name: doc-apply,        phase: Planning,         title: "4. Doc Apply（设计/BugDoc 切入点）", unit: agent, op: apply-doc, executor: inner, provider: openai-default, modelTier: standard, refDocs: [goal], refRules: [rule/rule_doc, rule/rule_eng], refTags: [audit, fix], tagRules: [rule/tag_default], entryEvents: [DocApplied]}
-    # 5. 开发流程引用（唯一权威定义在 builtin-devops-core；本节不重复声明 develop/verify/deploy）
-    - {name: dev-flow,         phase: Executing,        title: "5. 开发流程（引用 builtin-devops-core：计划设计→审批→开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: plan-design}
+    # 5. 开发流程引用（唯一权威定义在 builtin-devops-core；本节不重复声明 develop/verify/deploy）。
+    #    planItem=引用面计划锚（ref:dev-flow——无独立计划实体，由本节点声明；无实际对象键，
+    #    engine fanout 引用面不读该键做对象寻址，仅作上下文标签）：
+    #    {key: ref:dev-flow, action: "", reason: 嵌套引用链无独立计划实体——按 involved 锚执行,
+    #     title: 父 run 触发目标（Workflow/global/core-system-developer-loop）}
+    #    运行态键形以 run 投影为准（fanout:parentRun:planItem.key），此处留档声明面。
+    - {name: dev-flow,         phase: Executing,        title: "5. 开发流程（引用 builtin-devops-core：计划设计→审批→开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: plan-design, planItem: {key: "ref:dev-flow", action: "", reason: "嵌套引用链无独立计划实体——按 involved 锚执行", title: "父 run 触发目标（Workflow/global/core-system-developer-loop）"}}
     - {name: report-archive,   phase: Reporting,        title: "6. 收束（子 run 已归档；本节点只做父级总结与状态回写）", unit: agent, executor: inner, op: archive-report, provider: openai-default, modelTier: low, tools: [findings-read, doc-draft, tag-write]}
   transitions:
     - {from: Idle,             on: advance,          to: Analyzing}
@@ -120,7 +125,9 @@ spec:
     - {from: AwaitingApproval, on: ApprovalGranted,  to: Planning}
     - {from: AwaitingApproval, on: ApprovalRejected, to: Failed}
     - {from: Planning,         on: advance,          to: Executing}
-    # join：引用节点建一条嵌套 run（parentRun 锚），子 run 全部终态后 fanout-complete 续行
+    # join：引用节点建一条嵌套 run（parentRun 锚），子 run 全部终态后 fanout-complete 续行；
+    # 子 run 执行单元 developer-system 的计划项由本节点声明（planItem.key=ref:dev-flow），
+    # 兜底词形=宿主 developer-system 作业定义（嵌套引用链无独立计划实体——按 involved 锚执行）。
     - {from: Executing,        on: fanout-complete,  to: Reporting}
   onEscalate: {action: pause, notify: bind-role}
   onFailed:
