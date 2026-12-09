@@ -1,7 +1,5 @@
-{
- "path": "concepts/workflow.md",
- "sha256": "9cc9bdf1a15c033f225d12b71885b30028d57f80936509f27e11895fc84e5584",
- "bytes": 79070,
- "source": "patrol-334/335",
- "updatedAt": "2026-12-07T14:00:00Z"
-}
+# 元数据侧车（R-DOC-6）：正文以同名 .md 为准；导出/GitHub 镜像保留
+tags:
+  - {tag: workflow, tag_type: domain}
+  - {tag: impl, tag_type: doc}
+importance: 98
