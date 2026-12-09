@@ -38,6 +38,7 @@
 ## 其他
 
 - [runtime/workflow-runtime.md](runtime/workflow-runtime.md)：Workflow 引擎运行时（管线/编辑/展示/数据流/落地 agent）
+- [runtime/workflow.md](runtime/workflow.md)：Workflow 实现面权威全文（具体规则/内置 workflow/模板/反模式复盘——可展示可 publish；概念声明面在 core_system）
 - [runtime/agent-service-protocol.md](runtime/agent-service-protocol.md)：Agent↔Service 沟通协议（意图 envelope / catalog 预插入 / 一意图一 session / 记忆即文档）
 - [runtime/import-service.md](runtime/import-service.md)：import 流程（存量系统纳管 adopt / 编排模板导入）
 - [runtime/delete-service.md](runtime/delete-service.md)：delete 流程（级联预览→人批→停依赖→断引用→目录删除→tools cleanup）
