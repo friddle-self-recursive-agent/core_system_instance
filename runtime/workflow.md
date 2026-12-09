@@ -17,11 +17,7 @@ Workflow 是**完整的循环流程**：**触发规则 → 事件整理 → 事�
 
 **Workflow 是平台对象，不只是内部机制**：可编辑（spec=文档，Apply 修改，每一步可调整）、可展示（流程图/事件/流转/数据流，见 console）、可被第三方编辑与管理（导入/克隆/触发设置，同走 Apply+权限系统）、可启停（spec.enabled）。**developer_system 就是一种 workflow 实例**；不存在独立的循环 Kind。
 
-<<<<<<< HEAD
-### 核心内置 workflow 基座：`core-system-developer-loop` 与 `default-task`
-=======
 ### 核心内置 workflow 基座：`core-system-developer-loop` 与 `default-task` {#core-builtin-workflow-base}
->>>>>>> origin/docs/memory-insertion-334-335
 
 > **核心口径**：
 > 1. **双内置基座（`core-system-developer-loop` + `default-task`），删除其余冗余内置 workflow**：
@@ -446,11 +442,7 @@ Workflow 天生跨权限：一轮 core-workflow 要穿过五个权限域。逐�
 
 `builtin-default`（core 出厂）→ `business-template`（scope-service `defaultWorkflows`）→ `instance`（fork 副本）；Concern（业务关注项）只声明、执行落 developer-loop 入口形态。**权威=[ScopeSystem.md](ScopeSystem.md) §4**（本文只留指针）。
 
-<<<<<<< HEAD
-## 9e. 双流拆分：研发流归 develop 域、运维流归 devops 域
-=======
 ## 9e. 双流拆分：研发流归 develop 域、运维流归 devops 域 {#devops-core-retire-dual-stream}
->>>>>>> origin/docs/memory-insertion-334-335
 
 **终态口径（双流拆分）**：流程按域分轨，`builtin-devops-core` **退役为 legacy**（不默认开启；声明保留供追溯，A/B 双路与 judge 分叉不再作为任何默认路径）：
 
@@ -502,8 +494,6 @@ workflow 除 event/timer 触发源外提供**手动触发**一等入口：
 3. **代码**：仅当值超出 Scheme 已支持词形或契约本身变更（新增字段/新增 unit 词形/迁移边语义变化）才触发代码改动（R-ENG-4 判据）。
 
 控制台 workflow 详情页「设计文档」区展示本篇（canonical `concepts/workflow.md`）与名称匹配的 WorkflowDesign 对象，并固定携带上述三段式说明——**展示面即路径教育，不提供绕过文档的直改入口**。
-<<<<<<< HEAD
-=======
 
 ## 9i. 锚定修复：workflow `designRef` 指向本篇锚（#28240 实证）
 
@@ -521,7 +511,6 @@ workflow 除 event/timer 触发源外提供**手动触发**一等入口：
 **修复面（本仓单侧）**：§1 基座小节标题加 ` {#core-builtin-workflow-base}` 显式锚 ID；§9e 标题加 ` {#devops-core-retire-dual-stream}`；上表前三条对象的 `designRef` 改指显式锚（显式锚跨渲染器稳定，优于继续赌锚词生成算法）。运行时对象侧的 apply 由 workflow 自迭代链承担，本仓不代写运行时值。
 
 **不改面**：§9e 的双流拆分终态口径不变（`builtin-devops-core` 退役为 legacy 的裁决维持）；本节只修锚的指向词形，不翻案任何裁决。
->>>>>>> origin/docs/memory-insertion-334-335
 
 
 ## 9j. 常见错误设计模式（workflow 缺陷复盘——2026-12-08 单日 12 bug 族归因）
