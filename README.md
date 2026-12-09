@@ -47,19 +47,6 @@
 - [layout.md](layout.md)：目录即对象规范（文档库物理布局）
 - [examples/](examples/)：developer-system 走查示例
 
-## MVP：dsh-core-agent（第一版可运行形态）
-
-第一版最小自循环，跑在一台内网机器（内网 DNS `<内网域名>`）：
-
-| 文档 | 内容 |
-|---|---|
-| [mvp/design.md](mvp/design.md) | 支持生成 Goal 的最小自循环设计（Goal 生成三来源+四规则、core-workflow-mvp 态机、M1–M5 验收） |
-| [mvp/architecture.md](mvp/architecture.md) | 架构：dsh 宿主+core plugin 拓扑、部署、目录、tick 数据流、LLM、Console API |
-| [mvp/scheme.yaml](mvp/scheme.yaml) | 实现侧 scheme 子集：dsh-core-agent 装载并自检的类型注册（core/scheme.yaml 的可运行裁剪） |
-| [mvp/concept-audit.md](mvp/concept-audit.md) | 概念符合性审计：P1–P10 流转判定 + kinds/docTypes/events 对照 + 审计修复清单（基于运行证据，2026-11-20） |
-
-## 本仓自身的规矩
-
-- 本仓只放"实现形式"（How + 证据 + 可行性）；**意图变更回 core_system 仓改 Desc**（P6：不允许在 Instance 侧私改意图）。
+## 状态与对账
 - 每份 ImplDoc 有 mapping 段（Desc 条款→实现），Desc 变更后由 Workflow 对账此处是否过期（文档过期=drift）。
 - instance.yaml 汇聚 Status（机器写区，见下）。

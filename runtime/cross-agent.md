@@ -25,7 +25,7 @@
 
 ## 3. 落地路径（谁在什么时候用什么）
 
-1. **MVP（现在）**：core plugin 内不起子 agent——循环引擎直调 provider HTTP（mvp/architecture.md §5）；跨 agent 面只留 console 的"开对话"入口（见 console-ui.md §服务关注区）。
+1. **早期形态（已被取代）**：循环引擎直调 provider HTTP 的最小自循环已由 runtime/ 全量实现取代（引擎运行时见 workflow-runtime.md）；跨 agent 面走 console 的"开对话"入口（见 console-ui.md §服务关注区）。
 2. **console 对话（下一步）**：服务详情页"与该 service agent 对话"= 在宿主内 `ctx.agents.create({parentAgent: rootHandle, setup: 挂该 service 的 tools/docs})` + `followup`；session 列表= `ctx.agents.list()` + dsh-session 记录。全部经插件可行。
 3. **多系统/多机**：每系统一个独立 dsh 进程（A31），经 typert gateway/remote-access 互调；initiator 链显式进 ops 日志（审计双轨，dsh-plugin.md §4 的规则继续有效）。
 
