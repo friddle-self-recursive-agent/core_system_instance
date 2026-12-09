@@ -440,7 +440,7 @@ Workflow 天生跨权限：一轮 core-workflow 要穿过五个权限域。逐�
 2. **子 workflow 引用**：~~gh-issue-trigger 子链中「文档更新→开发→验证」段整体引用 core-system-developer-loop~~ —— **已被 §9e 取代**（双流拆分：开发段唯一权威=develop 域 `builtin-developer-core`/`dev-delivery`，developer-loop 自己也是引用方，两者不再互为引用目标）；嵌套 run 共用 parentRun/join 机制，引用循环 Apply 拒绝；
 3. **前端 headless 会话透明**：`headless_chat.js` 复用 `chat.js` 渲染管线（run→session 下钻可见对话与行为过程，agent.md 两类形态段同账）。
 
-**现状勘误**：①运行时 BugDoc 对象当前借 `kind: Agent`+`docType: BugDoc` 落库（如 `Agent/global/<bug-对象名>`）——scheme 未注册 `BugDoc` kind，属过渡载体，待 scheme 注册 BugDoc kind 后迁正；②`gh-issue-trigger` 权威 YAML 的 doc-apply/report-archive 节点已随执行单元三型把旧 `unit: session` 词形退役为 `agent`；③**自审批未接线**：`approval.mode: agent` 声明面已有，引擎闸锚只挂不判（<RFC3339> 实证：85 run 挂 AwaitingApproval 无人批，含 09:54 一批 8 个）——规则 23 判决通路待接线；④**执行面空转实证**：runs 41-43（九相位 converged）sessionId 全空、30s 定时机械推进、无 commit 产出、release .0（15:25:48）早于 run 受理（15:30:30）、#3 回评系人账号（friddle）代发——**相位机流转=真通路，节点真实执行通路（session 拉起/LLM 判决/代码修复/回评）=缺口**，本批（规则 22/23+子 workflow 词形）接线收口。
+**现状勘误**：历史勘误四条已迁 [acceptance/audit/workflow-errata-2026.md](../acceptance/audit/workflow-errata-2026.md)（终态制：正文只留终态；接线缺口按批收口后在该账核销）。
 
 ## 9d. 默认 Workflow 层级 + Concern 执行落点
 
