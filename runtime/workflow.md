@@ -297,6 +297,8 @@ spec:
 
 - 终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](../rule/rule.md)）。
 
+
+24. **workflow scope=节点执行权限上限收敛面（围栏设计，2026-12-10 用户裁定）**：workflow 不携带/不继承权限（无 workflow.role 字段、无创建人投影）——节点 agent（含直挂 agent 节点与 service 节点调用）在本 workflow 内的有效权限=`agent 自身 role ∩ workflow.scope`：①段三元组/ops 查表后，再与 workflow scope（Global/System/Instance，存储路径派生）做收敛过滤——越 scope 的条目不参与判定（可查注记，不静默）。权限授予=agent 绑 Role（规则 5/P7 一次性人审）；创建界面按创建人 role 预填候选=纯 UI 语法糖（机制层无创建人概念，预填超面照样被 apply 人审拦）。service 节点内部 agent 权限仍随 ServiceDesc.permissionRole（P7/裁判权 B 侧），workflow scope 只收窄"本 workflow 调该 service op"的资格，不进入 service 内部。与 #457 grantTtl 联动：workflow spec rv 变更→授权记忆照常失效（既有条款）。
 ## 7. 跨权限完整分析
 
 Workflow 天生跨权限：一轮 core-workflow 要穿过五个权限域。逐点分析：
