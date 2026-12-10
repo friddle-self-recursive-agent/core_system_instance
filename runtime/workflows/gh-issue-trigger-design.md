@@ -37,12 +37,12 @@ gh-issue-trigger 是 GitHub Issue 的**批量合判→扇出修复→交叉汇�
 ```
 
 - **Idle / gh-issue-fetch**：connectops-gh `issue-list` 全量拉 open Issue（entryEvents: GhIssueEvent，watch 桥自产，一事件一 run）。
-- **Analyzing / batch-judge**：一次分析全部 Issue → 执行计划 WorkflowPlan（fix/defer 项），判据含 rule/issue-judge；`ignore` 边=整批不做≠沉默，全部 defer 项仍扇出子链逐个回评后由 merge 归档。
+- **Analyzing / batch-judge**：一次分析全部 Issue → 执行计划 WorkflowPlan（fix/defer 项），判据含 rule/issue-judge；`ignore` 边=整批不做≠沉默，全部 defer 项仍扇出子链逐个回评后由 merge 归档。修法顺序=core_system rule/rule_doc.md R-DOC-12 文档先行（2026-12-09 用户令）——fix 项先核对对应域设计文档/规则（矛盾=修文档、缺席=补框架），文档过关再改代码；planItem 与提交说明带「文档已核/已修/无需改 <doc>」注记。
 - **AwaitingApproval / approval-gate**：mode=agent 自审批 + DocumentDiff 留痕；Issue 分类明确、修复只涉文档或非破坏性代码且测试全绿时自动批准；删库/权限/生产配置转人工；Rejected → Failed。
 - **Planning / fanout-fixes**：unit=workflow 自扇出（fanout from plan, key items），每计划项一子 run，join: all——父 run 等全部子链终态。
 - **Reporting / merge-results**：现查子链终态 → 汇总稿；decision=release 才入发版支线。
 - **Releasing / repo-push**：`agent/*` 修复分支并入基线 push（仅 release 判断边可达）。
-- **子链 doc-apply**：计划项落稿——fix=修复要点、defer=为什么不做。
+- **子链 doc-apply**：计划项落稿——fix=修复要点（含 R-DOC-12 文档核对注记：文档已核/已修/无需改 <doc>）、defer=为什么不做。
 - **子链 dev-flow**：**内联引用 builtin-devops-core，entryNode: developer-system**。子链自己已用 doc-apply 落稿，故子 run 从 Executing 切入：开发 → 验收 → 设计图像认证 → 发版 → 收尾。
 - **子链 Feedback / issue-feedback**：真发 issue-comment——做了/为什么不做都有反馈；无 advance 出边=有意设计，回评发完即收束（子链闭环终点）。
 

@@ -111,13 +111,13 @@ spec:
   phases:
     # —— 父链：批量合判 → 扇出 → 交叉汇总 → 提交 push ——
     - {name: gh-issue-fetch,   phase: Idle,             title: "1. 拉取待整理 Issue（issue-list 全量）", unit: connectops, connector: connectops-gh, op: issue-list, params: {repo: core_system_workservice, state: open}, provider: openai-default, modelTier: low,      entryEvents: [GhIssueEvent]}
-    - {name: batch-judge,      phase: Analyzing,        title: "2. 批量合判（一次分析全部 Issue→执行计划 WorkflowPlan[fix/defer 项]）", unit: agent, executor: inner, op: judge-issues-batch, provider: openai-default, modelTier: high, globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/issue-judge]}
+    - {name: batch-judge,      phase: Analyzing,        title: "2. 批量合判（一次分析全部 Issue→执行计划 WorkflowPlan[fix/defer 项]；修法顺序=R-DOC-12 文档先行——注记先于代码 commit）", unit: agent, executor: inner, op: judge-issues-batch, provider: openai-default, modelTier: high, globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/issue-judge]}
     - {name: approval-gate,    phase: AwaitingApproval, title: "3. 自审批（mode=agent 判决+DocumentDiff 留痕，超险回退人工）", unit: gate, op: approval-check, provider: openai-default, modelTier: low}
     - {name: fanout-fixes,     phase: Planning,         title: "4. 扇出子 run（每计划项一 run 多链并行，parentRun 锚；父 run join 等全部终态）", unit: workflow, op: gh-issue-trigger, fanout: {from: plan, key: items}, entryNode: doc-apply, join: all, provider: openai-default, modelTier: low}
     - {name: merge-results,    phase: Reporting,        title: "5. 交叉汇总（子链终态现查→汇总稿；decision=release 才入发版支线）", unit: agent, executor: inner, op: merge-results, provider: openai-default, modelTier: standard}
     - {name: repo-push,        phase: Releasing,        title: "6. 交叉汇总提交（agent/* 修复分支并入基线→push；release 判断边才达）", unit: connectops, connector: connectops-gh, op: repo-push, params: {repo: core_system_workservice, branchPrefix: "agent/", baseBranch: main}, provider: openai-default, modelTier: low}
     # —— 子链：单条计划项执行（子 run 从 doc-apply 受理，parentRun 锚回填父 run）——
-    - {name: doc-apply,        phase: Planning,         title: "S1. Doc Apply（计划项落稿：fix=修复要点/defer=为什么不做）", unit: agent, executor: inner, op: apply-doc, provider: openai-default, modelTier: standard, globalRuleRefs: [rule/rule_doc], entryEvents: [sub:plan-item]}
+    - {name: doc-apply,        phase: Planning,         title: "S1. Doc Apply（计划项落稿：fix=修复要点/defer=为什么不做；fix 项带 R-DOC-12 文档核对注记）", unit: agent, executor: inner, op: apply-doc, provider: openai-default, modelTier: standard, globalRuleRefs: [rule/rule_doc], entryEvents: [sub:plan-item]}
     # S2. 开发流程引用（唯一权威定义在 builtin-devops-core；本节不重复声明 develop/verify/deploy/release）
     - {name: dev-flow,         phase: Executing,        title: "S2. 开发流程（引用 builtin-devops-core：开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: developer-system}
     - {name: issue-feedback,   phase: Feedback,         title: "S3. 逐 Issue 回评（真发 issue-comment——做了/为什么不做都有反馈，闭环）", unit: connectops, connector: connectops-gh, op: issue-comment, params: {repo: core_system_workservice, body: "gh-issue-trigger 自动修复链已处理该 issue（执行留痕见 run 卡与 DocumentDiff）。"}, provider: openai-default, modelTier: low}
