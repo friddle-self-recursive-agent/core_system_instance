@@ -1183,6 +1183,13 @@ chat 批：通信病灶实测（steer 闲置/无停止/无活体反馈/整屏重
 
 gate 浏览器实测（headless chromium，`?token=` 门进入）：①对象工作台 Provider gh——内容片=「YAML 声明（纯文本全文）」只读 textarea 全文，页面零 `data-md-cards`/`scheme-chip` 残留；②scheme 片=「kind 定义（YAML 纯文本）」textarea（Provider kind 声明 YAML 可读）；③编辑器直开 Workflow 对象（gh-issue-trigger）——落「原文」视图（textarea 可见 6418 字，结构化卡 hidden）；④`#/wf/gh-issue-trigger` 定义 kv 卡下新增「YAML 声明」卡（rawYaml 全文）；⑤markdown 回归——Proposal 对象页 `data-md-render`+原文折叠保留、编辑器落「正文」渲染视图（textarea hidden）。npm 122 pass（+yaml-text.test.mjs 四组）。落账 workservice@f020e8f、plugin pin@2bc8989。
 
+### 审批弹窗规范
+
+- 通用确认调用 `confirmModal`，内容预览调用 `htmlModal`，两者由 `web/src/screens/modal.js` 提供。审批单件和批量操作共用 `web/src/screens/approval-remark.js` 的 `remarkConfirmModal`。
+- 使用 `modalHost()` 挂入控制台主题容器。弹窗采用遮罩和居中面板，按 Esc 或点遮罩可取消。调用方应检查弹窗结果后再提交。打开一个弹窗时，其他确认入口不能叠开。
+- 批注框占满面板正文宽度，最小三行，打开时聚焦。摘要按纯文本显示。批量确认用「已处理的自动跳过」。
+- 自动化修改控制台弹窗时，将本节作为上下文引用，先检查现有组件和审批弹窗回归用例。
+
 ## 26. 内容优先：相关任务/会话直达 + scheme 弹窗按需（2026-11-28 用户裁决——权威=core_design rule/rule_ux.md R-UX-10）
 
 > 需求原话要点：「bug-gh-issue-3-502-retry-20261127 agent展示对应的session是啥？这页面完整修改下。首先是相关session和相关workflow的任务。其中状态。能直接点击查看xsession。session能看到相应的任务。比如workflow这个节点的描述背景。所有文件优先描述内容。其中展示的是核心业务相关内容描述。具体scheme默认都是弹窗展示[人不会主动需要看scheme。只有需要修改的时候。默认修改的方式还是对话。]这也是原则。本质上所有类型所有概念。本质都是看有用信息。看周边信息。不是看一堆纯格式」
