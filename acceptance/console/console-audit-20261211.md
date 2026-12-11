@@ -47,3 +47,19 @@
 2. #466–#471 六件走 gh-issue-trigger 循环收敛（均属页面/功能缺陷，不阻断迭代）。
 3. 下轮补审：dev 工作台、部署视图、session 详情页、会话三件套（chat-first）逐条验证；ConnectOps/Provider/连接页未审。
 4. devops scope 深化：#471 落地后再评估是否需要第二层重设计（当前证据：不需要推翻重来）。
+
+## 5. 第二轮补审（2026-12-11 下午，同 build）
+
+| 页面/面 | 判定 | 新发现 |
+|---|---|---|
+| dev 工作台 #/dev-overview | 结构成立（流水线+build 闸） | **页头双渲染**（#474）；suspended run 9+ 连排堆积（并入 #471） |
+| 部署视图 #/deploy-status | **形态最佳**：声明动作 vs 真实读数对照、阻塞诚实标注（健康探针未接入=阻塞不冒充完成）、#392 旧账点名 | install/restart「已声明·控制台无执行入口」=declared-deferred 语义正确，无需立案 |
+| 会话 #/chatlist | 可用（run 号/节点/关键词过滤） | SessionLog 3321 条平铺：条目标题=副题同名重复、无日期/workflow 分组——归入 #470 噪音家族 |
+| 路由词形 | — | #466 扩容：dev-home/deploy-view 导航项双双 404（真路由 dev-overview/deploy-status），comment 已补 |
+
+## 6. 平台面进展（同日）
+
+- **#472 三层修复闭环并部署 77（e4f9bc7）**：#463 主体投影 → 会话遮蔽补口 → **真凶=内置 admin 键劈叉**（docs 短名 admin vs 断言 global/admin）——修复后绑定物化 ×7→0、Bearer apply 200、匿名 401（用 668MB 生产 docs DB 副本本机复现验证）。
+- **gh-issue-trigger 已临时关闸**：spec.enabled 本为 false + 三入口（timer/事件入口/timer.enabled）精确翻 false——循环停，修复走本机 subagent。期间发现 **#473**（spec.enabled=false 挡不住事件入口触发+页面生效 chip 同源劈叉，契约冲突）。
+- **新立案累计**：#466–#474 + #471 扩容 comment + 插件仓 #1（pin symlink）。
+- **修复在途（本机 subagent）**：#465 netcheck、#473 enabled 契约、插件仓 #1 pin 转正。
