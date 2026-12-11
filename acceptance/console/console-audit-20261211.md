@@ -63,3 +63,10 @@
 - **gh-issue-trigger 已临时关闸**：spec.enabled 本为 false + 三入口（timer/事件入口/timer.enabled）精确翻 false——循环停，修复走本机 subagent。期间发现 **#473**（spec.enabled=false 挡不住事件入口触发+页面生效 chip 同源劈叉，契约冲突）。
 - **新立案累计**：#466–#474 + #471 扩容 comment + 插件仓 #1（pin symlink）。
 - **修复在途（本机 subagent）**：#465 netcheck、#473 enabled 契约、插件仓 #1 pin 转正。
+
+## 7. 设计裁定插入（2026-12-11 晚）
+
+- **loop 分类学三环**（用户裁定，core_system@e013fee concepts/workflow.md 契约 7，已同步 77 生产读面）：issue 环 / **doc 环 doc-insync-loop（doc-apply→dev-flow→report-archive）** / chat 环（对齐后直进 doc 环）。此前「依赖提示：恢复 gh-issue-trigger 才能派发」的表述作废——文档动线独立成环。
+- 实现单：**#476**（workflow 对象 + chat profile 接线 + 首个消费者=fio-github-page 提案 sc-20261211-072150-6446）。
+- 新增 UX 立案：**#475**（会话详情底部目标对象控件双工具条堆叠+黑话——重设计词形随单）+ #475 补充（发送态文案驻留）。
+- 平台面：插件仓 #1 关闭（pin 校准 e4f9bc7+fail-fast 守卫，workservice main→5d6d7e9）；#465 关闭（占位符 host 误杀）；生产后端已自跟踪 main（5d6d7e9）。
