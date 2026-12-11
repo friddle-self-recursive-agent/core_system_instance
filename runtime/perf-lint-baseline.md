@@ -1,6 +1,6 @@
 # Runtime — perf/lint 基线与验收收紧（perf-lint-baseline）
 
-> 概念依据：core_design rule/rule_eng.md R-ENG-7（单文件 ≤800 行硬上限）、core_design concepts/engineering.md（lint 族基线/读侧高性能/统一 library/RuntimeStore 建议）、runtime/cored-bridge.md、runtime/acceptance.md。本文回答三件事：**R-ENG-7 与工程化建议落到两个代码仓的清单、RuntimeStore 在 cored 的落地形态、验收机械门怎么收紧堵「自验自过」**。机制描述不含部署锚点（真实路径经环境/配置注入，R-PUB-1/2）。
+> 概念依据：core_system rule/rule_eng.md R-ENG-7（单文件 ≤800 行硬上限）、core_system 概念仓工程化基线（本仓 runtime/engineering.md）、runtime/cored-bridge.md、runtime/acceptance.md。本文回答三件事：**R-ENG-7 与工程化建议落到两个代码仓的清单、RuntimeStore 在 cored 的落地形态、验收机械门怎么收紧堵「自验自过」**。机制描述不含部署锚点（真实路径经环境/配置注入，R-PUB-1/2）。
 
 ## 1. 落地映射
 

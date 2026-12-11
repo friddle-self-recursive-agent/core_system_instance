@@ -38,6 +38,7 @@
 ## 其他
 
 - [runtime/workflow-runtime.md](runtime/workflow-runtime.md)：Workflow 引擎运行时（管线/编辑/展示/数据流/落地 agent）
+- [runtime/workflow.md](runtime/workflow.md)：Workflow 实现面权威全文（具体规则/内置 workflow/模板/反模式复盘——可展示可 publish；概念声明面在 core_system）
 - [runtime/agent-service-protocol.md](runtime/agent-service-protocol.md)：Agent↔Service 沟通协议（意图 envelope / catalog 预插入 / 一意图一 session / 记忆即文档）
 - [runtime/import-service.md](runtime/import-service.md)：import 流程（存量系统纳管 adopt / 编排模板导入）
 - [runtime/delete-service.md](runtime/delete-service.md)：delete 流程（级联预览→人批→停依赖→断引用→目录删除→tools cleanup）
@@ -46,18 +47,7 @@
 - [layout.md](layout.md)：目录即对象规范（文档库物理布局）
 - [examples/](examples/)：developer-system 走查示例
 
-## MVP：dsh-core-agent（第一版可运行形态）
-
-第一版最小自循环，跑在一台内网机器（内网 DNS `<内网域名>`）：
-
-| 文档 | 内容 |
-|---|---|
-| [mvp/design.md](mvp/design.md) | 支持生成 Goal 的最小自循环设计（Goal 生成三来源+四规则、core-workflow-mvp 态机、M1–M5 验收） |
-| [mvp/architecture.md](mvp/architecture.md) | 架构：dsh 宿主+core plugin 拓扑、部署、目录、tick 数据流、LLM、Console API |
-| [mvp/scheme.yaml](mvp/scheme.yaml) | 实现侧 scheme 子集：dsh-core-agent 装载并自检的类型注册（core/scheme.yaml 的可运行裁剪） |
-| [mvp/concept-audit.md](mvp/concept-audit.md) | 概念符合性审计：P1–P10 流转判定 + kinds/docTypes/events 对照 + 审计修复清单（基于运行证据，2026-11-20） |
-
-## 本仓自身的规矩
+## 状态与对账
 
 - 本仓只放"实现形式"（How + 证据 + 可行性）；**意图变更回 core_system 仓改 Desc**（P6：不允许在 Instance 侧私改意图）。
 - 每份 ImplDoc 有 mapping 段（Desc 条款→实现），Desc 变更后由 Workflow 对账此处是否过期（文档过期=drift）。

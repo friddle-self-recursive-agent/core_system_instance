@@ -26,10 +26,10 @@ spec:
   workflow: builtin-devops-core          # 消费方=devops usage plugin（workflow 节点 session usage 深链）
   mode: http
   trustLevel: trusted                    # 只读统计，零外发内容（枚举=trusted|external——internal 不在枚举，Apply 实测拒绝）
-  provider: openai-default               # 复用既有 Provider（baseUrl=magpie.tools.yicoson.cn）
+  provider: openai-default               # 复用既有 Provider（baseUrl=magpie.tools.<yicoson-domain>）
   ops: [session-list, session-get, session-usage]
   config:
-    baseUrl: https://magpie.tools.yicoson.cn
+    baseUrl: https://magpie.tools.<yicoson-domain>
     tokenEnv: MAGPIE_GATEWAY_KEY         # 引用式取值，声明面零明文
 ```
 
@@ -52,7 +52,7 @@ op 语义：`session-list`（时间窗/agent 过滤列会话）、`session-get`�
 
 | # | 判据 |
 |---|---|
-| V1 | plugin 关（缺省）：console 无 usage 卡；cored 出网日志零 `magpie.tools.yicoson.cn` 命中 |
+| V1 | plugin 关（缺省）：console 无 usage 卡；cored 出网日志零 `magpie.tools.<yicoson-domain>` 命中 |
 | V2 | plugin 开：`#/wf/:name/r/:n` 节点行 sessionId 可点进会话视图；usage 卡渲染 token/model/耗时 |
 | V3 | `usageRef` 缺席节点=空态文案，不伪造数值 |
 | V4 | `connectops-magpie` Apply 过 scheme 准入（`checkCredentialSource` 绿）；ConnectorOps 详情运行面 tab 三 op 可读 |
