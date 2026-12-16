@@ -32,77 +32,76 @@ kind: Workflow
 metadata:
   name: builtin-devops-core
   scope: global
+  resourceVersion: 11
   labels:
     core/origin: builtin
     domain: devops
-    role: development-flow          # 内部开发流程本体（被 gh-issue-trigger / developer-loop 引用）
+    role: development-flow # 内部开发流程本体（被 gh-issue-trigger / developer-loop 引用）
 spec:
-  enabled: true                     # 开发流程本体：出厂开启（docApply 落库即可触发修复闭环）
+  designRef: workflow-design/global/builtin-devops-core.md
+  enabled: true
   immutableNodes: false
   undeletable: true
   services:
-    involved: [core_system, developer-system, deploy-system]
+    involved: [core_system, developer-system]
     mode: act
   llm:
     provider: openai-default
     model: reasoning-tier
     tier: high
     nodeMapping:
-      event-bind:      {tier: low,      model: flash-tier}
-      judge:           {tier: high,     model: reasoning-tier}
-      doc-apply:       {tier: low,      model: flash-tier}       # inner 润滑剂（低智商）
-      plan-design:     {tier: high,     model: reasoning-tier}   # 计划与设计=高智商，必须 dsh 真会话
-      approval-gate:   {tier: low,      model: flash-tier}
-      developer-system: {tier: high,     model: reasoning-tier}
-      verify:          {tier: low,      model: flash-tier}
-      image-certify:   {tier: high,     model: reasoning-tier}   # 视觉判定=高智商环节
-      deploy-system:   {tier: low,      model: flash-tier}
-      report-archive:  {tier: low,      model: flash-tier}
-      service-up:      {tier: low,      model: flash-tier}
-      watch:           {tier: low,      model: flash-tier}
+      event-bind: {tier: low, model: flash-tier}
+      judge: {tier: high, model: reasoning-tier}
+      doc-apply: {tier: low, model: flash-tier} # inner 润滑剂（低智商）
+      plan-design: {tier: high, model: reasoning-tier} # 计划与设计=高智商，必须 dsh 真会话
+      approval-gate: {tier: low, model: flash-tier}
+      developer-system: {tier: high, model: reasoning-tier}
+      verify: {tier: low, model: flash-tier}
+ # 视觉判定=高智商环节
+      deploy-system: {tier: low, model: flash-tier}
+      report-archive: {tier: low, model: flash-tier}
+      service-up: {tier: low, model: flash-tier}
+      watch: {tier: low, model: flash-tier}
   globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/rule_ux, rule/rule_pub, rule/issue-judge]
-
   # —— 入口声明（两条：文档落库 / 运行期异常）——
   triggers:
     events:
-      types: [DocApplied, inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]
+      types: [DocApplied, Escalate, MetricThreshold, ReconcileTick]
       minLevel: info
     timer: {enabled: true, interval: 10m, resync: 10m}
   entryPoints:
     - node: doc-apply
       phase: Planning
-      enabled: true
+      enabled: false
       events: [DocApplied]
       docTypes: [Goal, Desc, Rule, WorkflowDesign, CodeDesign, DeployDesign, ImplDoc, PlanDoc, BugDoc, Workflow]
       description: "入口 1（主入口）：对话/控制台 docApply 落库触发 DocApplied——设计文档无问题就生成 BugDoc，直接切入开发流程，跳过判断与巡检（doc-apply→计划设计→审批→开发→验收→发版→收尾）"
     - node: judge
       phase: Analyzing
       enabled: true
-      events: [inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]
-      description: "入口 2：devops 域异常/阈值/巡检/页面请求——先过判断（六重闸），proposal 并入入口 1 的开发段，up 走服务拉起分支；inspection-hang 以 cored ready 起算 10min 宽限，dedup=<workflow>:<reason>"
+      events: [Escalate, MetricThreshold, ReconcileTick]
+      description: "入口 2：devops 域异常/阈值/巡检/页面请求——先过判断（六重闸），proposal 并入入口 1 的开发段，up 走服务拉起分支；Escalate 以 cored ready 起算 10min 宽限，dedup=<workflow>:<reason>"
   logSource:
-    events: [inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]
+    events: [Escalate, MetricThreshold, ReconcileTick]
     minLevel: info
     keywordMatch: ""
     timer: {enabled: true, interval: 10m}
   inspectionHang:
-    event: inspection-hang
+    event: Escalate
     gracePeriod: 10m
     graceFrom: cored-ready
     dedup: "<workflow>:<reason>"
     payloadRunIds: true
     target: judge
   ingest:
-    dedup: {window: 10m}
+    dedup: {window: 30m}
     group: {by: reason, max: 20}
     filterLevels: [warn, error, fatal]
-
   # —— 审批闸：复用同名 adapter（AwaitingApproval + approvalGate + DocumentDiff 留痕）——
   approval:
     mode: agent
-    autoCriteria: "单模块非破坏性代码或文档修改、验收条件（含设计图像认证）齐全且证据真实时自动批准；涉及删数据/权限/生产配置/高敏变更转人工"
+    autoCriteria: "单模块非破坏性代码或文档修改、验收条件（含改动真实性核对）齐全且证据真实时自动批准；涉及删数据/权限/生产配置/高敏变更转人工"
     maxRiskLevel: low
-
   # —— 研发与发布系统绑定（default | install | import 逐层询问）——
   systemBindings:
     developerSystem:
@@ -116,15 +115,6 @@ spec:
         worktreeDir: "worktrees/<repo>/<slug>"
         tmpDir: "tmp/"
         maxFileLines: 800
-    deploySystem:
-      service: deploy-system
-      resolution: default
-      connector: connectops-deploy
-      op: release
-      permissionRole: role/deploy-system-ops
-      envs: [staging, prod]
-      requireProdApproval: false
-
   # —— 验收（规则 18 Verify 硬 gate：code 走 ConnectorOps，agent 走判定；不得默认通过）——
   verification:
     mode: both
@@ -132,15 +122,15 @@ spec:
     op: audit
     onFail: retry-develop
     conditions:
-      - {id: lint-rules,   kind: code,  title: "代码 Lint 与规则审核 (R-PUB-1 / R-DOC-6 / R-ENG-7 ≤800行)", command: "connectops-code-audit/audit", required: true}
-      - {id: unit-tests,   kind: test,  title: "后端与前端单元/集成测试全绿 (go test ./... & node --test)",  command: "go test ./... && npm test", required: true}
-      - {id: live-probe,   kind: agent, title: "活体探针：真起服务/真打接口，无假数据无报错", command: "agent-verify", required: true}
+      - {id: lint-rules, kind: code, title: "代码 Lint 与规则审核 (R-PUB-1 / R-DOC-6 / R-ENG-7 ≤800行)", command: "connectops-code-audit/audit", required: true}
+      - {id: unit-tests, kind: test, title: "后端与前端单元/集成测试全绿 (go test ./... & node --test)", command: "go test ./... && npm test", required: true}
+      - {id: live-probe, kind: agent, title: "活体探针：真起服务/真打接口，无假数据无报错", command: "agent-verify", required: true}
+      - {id: reality-check, kind: agent, title: "改动真实性核对：对照 issue/需求/diff 逐项判断是否真的改了；必要时 chrome-driverless 浏览器截图取证", command: "agent-verify", required: true}
       - {id: bugdoc-clean, kind: agent, title: "临时 BugDoc 验证通过后按 postActions 收尾 (R-DOC-10)", command: "doc-clean-check", required: false}
-
   # —— 设计图像认证（用户 2026-12-03：「设计图像的图片认证」）——
   # 三段证据链，缺一即 verify 不通过：
   #   ① 设计图收集：本次改动对应屏的设计图（设计文档内嵌图 / DesignImage 附件）——无图须显式豁免留痕
-  #   ② 实拍：起渲染面→chrome-driverless 逐屏截图（url/尺寸/时间/改动条目 id）
+  #   ② 实��：起渲染面→chrome-driverless 逐屏截图（url/尺寸/时间/改动条目 id）
   #   ③ 认证：VLM 逐屏比对「设计图 vs 实拍」，逐条 ok|fail + 理由 + 证据（哪张图的哪个区域）
   designImageCertification:
     enabled: true
@@ -148,7 +138,7 @@ spec:
     screenshot: {required: true, channel: chrome-driverless, endpoint: "127.0.0.1:9223", scope: per-changed-screen}
     compare: {required: true, mode: design-vs-render, results: [ok, fail], perScreen: true}
     evidence: [designImage, screenshot, verdict, reason, region]
-    onMissingDesignImage: exempt-with-trace      # 无设计图=显式豁免并留痕，不得静默跳过
+    onMissingDesignImage: exempt-with-trace # 无设计图=显式豁免并留痕，不得静默跳过
     onFail: retry-develop
     report:
       kind: VerifyDoc
@@ -156,64 +146,48 @@ spec:
       name: "design-image-cert-run<N>"
       labels: {core/origin: workflow-engine, run: "<N>"}
       retentionDays: 30
-      coreCycle: false                            # 不进 doc-apply/发布导出/mandatory 校验
+      coreCycle: false # 不进 doc-apply/发布导出/mandatory 校验
       deepLink: "#/doc/VerifyDoc/global/design-image-cert-run<N>"
-
   # —— 相位拓扑（执行单元三型 connectops|agent|service + gate 控制节点）——
   phases:
-    - {name: event-bind,      phase: Idle,             title: "0. 入口绑定（gate 控制节点，非执行单元）", unit: gate, op: event-bind, entryEvents: [DocApplied, inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]}
-    - {name: judge,           phase: Analyzing,        title: "1. 判断（异常六重闸：proposal/up/close/blacklist/bind/ignore）", unit: agent, op: judge-devops, globalRuleRefs: [rule/issue-judge], outputs: [worth_fixing, proposal, up, close, blacklist, bind, ignore], params: {maxRounds: 3}, entryEvents: [inspection-hang, ServiceAbnormal, MetricThreshold, ReconcileTick, SrePageRequested]}
-    - {name: doc-apply,       phase: Planning,         title: "2. Doc Apply 落稿（设计无问题→BugDoc；计划项→修复要点）", unit: agent, executor: inner, op: apply-doc, globalRuleRefs: [rule/rule_doc], entryEvents: [DocApplied]}
-    - {name: plan-design,     phase: Designing,        title: "3. 计划与设计（plan session：PlanDoc + 设计文档，人可见可评；不阻塞执行）", unit: agent, executor: dsh, op: plan-design, outputs: [PlanDoc, ImplDoc], globalRuleRefs: [rule/rule_eng, rule/rule_doc], entryEvents: [sub:dev-plan]}
-    - {name: approval-gate,   phase: AwaitingApproval, title: "4. 审批闸（mode=agent 自审批 + DocumentDiff 判决留痕；超险转人工）", unit: gate, op: approval-check}
-    - {name: developer-system,phase: Executing,        title: "5. 开发（developer-system agent：拉代码/worktree/编辑/build/commit）", unit: service, service: developer-system, connector: connectops-developer, op: develop, permissionRole: role/developer-system-ops, contextPassing: {previousRound: true, fields: [judge, planItem, plan, diff, approval]}, entryEvents: [sub:dev-execute]}
-    - {name: verify,          phase: Verifying,        title: "6. 验收（developer-system Agent 验收 session：lint/测试/活体探针逐条解释执行）", unit: service, service: developer-system, op: acceptance, contextPassing: {previousRound: true, fields: [diff, verifyConditions]}}
-    - {name: image-certify,   phase: Certifying,       title: "7. 设计图像认证（设计图 vs 实拍逐屏 VLM 比对，fail=打回开发）", unit: agent, executor: dsh, op: certify-design-image, outputs: [VerifyDoc], globalRuleRefs: [systems/builtin/developer-system/verify-design-image.md], tools: [findings-read, screenshot, vlm-compare, doc-draft], contextPassing: {previousRound: true, fields: [diff, changedScreens, designImages]}}
-    - {name: deploy-system,   phase: Deploying,        title: "8. 发版（deploy-system agent：pull→build→换装→restart→探针→留痕）", unit: service, service: deploy-system, connector: connectops-deploy, op: release, permissionRole: role/deploy-system-ops, contextPassing: {previousRound: true, fields: [verifyReport, release]}}
-    - {name: report-archive,  phase: Reporting,        title: "9. 收尾（总结 + BugDoc 生命周期 + 回写 InSync）", unit: agent, executor: inner, op: archive-report, tools: [findings-read, doc-draft, tag-write], globalRuleRefs: [rule/rule_doc]}
+    - {name: event-bind, phase: Idle, title: "0. 入口绑定（gate 控制节点，非执行单元）", unit: gate, op: event-bind, entryEvents: [DocApplied, Escalate, MetricThreshold, ReconcileTick]}
+    - {name: judge, phase: Analyzing, title: "1. 判断（异常六重闸：proposal/up/close/blacklist/bind/ignore）", unit: agent, op: judge-devops, globalRuleRefs: [rule/issue-judge], outputs: [worth_fixing, proposal, up, close, blacklist, bind, ignore], params: {maxRounds: 3}, entryEvents: [Escalate, MetricThreshold, ReconcileTick]}
+    - {name: doc-apply, phase: Planning, title: "2. Doc Apply 落稿（设计无问题→BugDoc；计划项→修复要点）", unit: agent, executor: inner, op: apply-doc, globalRuleRefs: [rule/rule_doc], entryEvents: [DocApplied]}
+    - {name: plan-design, phase: Designing, title: "3. 计划与设计（plan session：PlanDoc + 设计文档，人可见可评；不阻塞执行）", unit: agent, executor: dsh, op: plan-design, outputs: [PlanDoc, ImplDoc], globalRuleRefs: [rule/rule_eng, rule/rule_doc], entryEvents: ['sub:dev-plan']}
+    - {name: approval-gate, phase: AwaitingApproval, title: "4. 审批闸（mode=agent 自审批 + DocumentDiff 判决留痕；超险转人工）", unit: gate, op: approval-check}
+    - {name: developer-system, phase: Executing, title: "5. 开发（developer-system agent：拉代码/worktree/编辑/build/commit）", unit: service, service: developer-system, connector: connectops-developer, op: develop, permissionRole: role/developer-system-ops, contextPassing: {previousRound: true, fields: [judge, planItem, plan, diff, approval]}, entryEvents: ['sub:dev-execute']}
+    - {name: converge, phase: InSync, title: "7. 收束（验收通过状态回写 InSync；发版/探针/观察已拆至 self-upgrade）", unit: gate, op: event-bind}
+    - {name: verify, phase: Verifying, title: "6. 验收（对照 issue/需求/diff 逐项核对改动真实性；lint/测试/活体探针；必要时 chrome-driverless 浏览器截图取证；fail=打回开发）", unit: service, service: developer-system, op: acceptance, globalRuleRefs: [rule/rule_ux, rule/rule_eng], contextPassing: {previousRound: true, fields: [issue, planItem, diff, verifyConditions]}}
     # —— 异常分支：up（服务拉起）→ watch（连续 3 次采样全 ok 收束；失败回灌判断）——
-    - {name: service-up,      phase: Upgrading,        title: "B1. 拉起服务（devops scope-service 内置 agent）", unit: service, service: devops, op: service-up, contextPassing: {previousRound: true, fields: [judge]}}
-    - {name: watch,           phase: Watching,         title: "B2. 观察（连续 3 次采样全 ok→收尾；否则回灌判断，≤3 轮）", unit: service, service: devops, op: watch-sample, params: {samples: 3, interval: 1m, allOk: finish, maxRounds: 3}, contextPassing: {previousRound: true, fields: [up, judge]}}
-
   transitions:
     # —— 入口边（含引用面 entry:<事件>：子 run 由 dispatchNested 建，切入指定节点）——
-    - {from: Idle, on: advance,                  to: Analyzing}       # 事件入口：先判
-    - {from: Idle, on: "entry:DocApplied",       to: Planning}        # docApply 主入口：直接落稿
-    - {from: Idle, on: "entry:sub:dev-request",  to: Planning}        # 引用入口：审批后待落稿的修复请求
-    - {from: Idle, on: "entry:sub:dev-plan",     to: Designing}       # 引用入口：已过审批，从计划设计接（core-system-developer-loop）
-    - {from: Idle, on: "entry:sub:dev-execute",  to: Executing}       # 引用入口：已有落稿，直接开发（gh-issue-trigger 子链）
-    - {from: Idle, on: "entry:inspection-hang",  to: Analyzing}
-    - {from: Idle, on: "entry:ServiceAbnormal",  to: Analyzing}
-    - {from: Idle, on: "entry:MetricThreshold",  to: Analyzing}
-    - {from: Idle, on: "entry:ReconcileTick",    to: Analyzing}
-    - {from: Idle, on: "entry:SrePageRequested", to: Analyzing}
+    - {from: Idle, on: advance, to: Analyzing} # 事件入口：先判
+    - {from: Idle, on: "entry:DocApplied", to: Planning} # docApply 主入口：直接落稿
+    - {from: Idle, on: "entry:sub:dev-request", to: Planning} # 引用入口：审批后待落稿的修复请求
+    - {from: Idle, on: "entry:sub:dev-plan", to: Designing} # 引用入口：已过审批，从计划设计接（core-system-developer-loop）
+    - {from: Idle, on: "entry:sub:dev-execute", to: Executing} # 引用入口：已有落稿，直接开发（gh-issue-trigger 子链）
+    - {from: Idle, on: "entry:Escalate", to: Analyzing}
+    - {from: Idle, on: "entry:MetricThreshold", to: Analyzing}
+    - {from: Idle, on: "entry:ReconcileTick", to: Analyzing}
+    - {from: Idle, on: "entry:ReconcileTick", to: Analyzing}
     # —— 判断分支边（与 outputs 同源）——
-    - {from: Analyzing, on: advance,     to: Planning}
-    - {from: Analyzing, on: proposal,    to: Planning}
-    - {from: Analyzing, on: worth_fixing,to: Planning}
-    - {from: Analyzing, on: up,          to: Upgrading}
-    - {from: Analyzing, on: close,       to: Reporting}
-    - {from: Analyzing, on: blacklist,   to: Reporting}
-    - {from: Analyzing, on: bind,        to: Reporting}
-    - {from: Analyzing, on: ignore,      to: Reporting}
+    - {from: Analyzing, on: advance, to: Planning}
+    - {from: Analyzing, on: proposal, to: Planning}
+    - {from: Analyzing, on: worth_fixing, to: Planning}
+    - {from: Analyzing, on: close, to: InSync}
+    - {from: Analyzing, on: blacklist, to: InSync}
+    - {from: Analyzing, on: bind, to: InSync}
+    - {from: Analyzing, on: ignore, to: InSync}
     # —— 开发主线（落稿→计划设计→审批→开发→验收→图像认证→发版→收尾）——
-    - {from: Planning,         on: advance,          to: Designing}
-    - {from: Designing,        on: advance,          to: AwaitingApproval}
-    - {from: AwaitingApproval, on: advance,          to: Executing}
-    - {from: AwaitingApproval, on: ApprovalGranted,  to: Executing}
+    - {from: Planning, on: advance, to: Designing}
+    - {from: Designing, on: advance, to: AwaitingApproval}
+    - {from: AwaitingApproval, on: advance, to: Executing}
+    - {from: AwaitingApproval, on: ApprovalGranted, to: Executing}
     - {from: AwaitingApproval, on: ApprovalRejected, to: Failed}
-    - {from: Executing,        on: advance,          to: Verifying}
-    - {from: Verifying,        on: advance,          to: Certifying}
-    - {from: Verifying,        on: retry-develop,    to: Executing}
-    - {from: Certifying,       on: advance,          to: Deploying}
-    - {from: Certifying,       on: retry-develop,    to: Executing}   # 图像认证 fail=打回开发（与 verification.onFail 同路）
-    - {from: Deploying,        on: advance,          to: Reporting}
+    - {from: Executing, on: advance, to: Verifying}
+    - {from: Verifying, on: retry-develop, to: Executing}
+    - {from: Verifying, on: advance, to: InSync} # 验收通过即收束（发版/收尾/观察已拆至 self-upgrade）
     # —— 异常分支 ——
-    - {from: Upgrading,        on: advance,          to: Watching}
-    - {from: Watching,         on: watch-ok,         to: Reporting}
-    - {from: Watching,         on: watch-fail,       to: Analyzing}
-    - {from: Watching,         on: escalate,         to: Failed}
-
   onEscalate: {action: pause, notify: bind-role}
   onFailed:
     backoff: 30s*2^n
@@ -233,5 +207,5 @@ spec:
     targetPhaseOnConverge: InSync
     postActions:
       - {id: bugdoc-lifecycle, kind: doc-lifecycle, targetDocType: BugDoc, action: invalidate, enabled: true, title: "临时 BugDoc 收尾（invalidate / delete / keep 可配）"}
-      - {id: status-insync,    kind: status-writeback, targetPhase: InSync, enabled: true, title: "回写 ServiceInstance.status.phase = InSync"}
+      - {id: status-insync, kind: status-writeback, targetPhase: InSync, enabled: true, title: "回写 ServiceInstance.status.phase = InSync"}
     reports: [DriftReport, SessionLog]

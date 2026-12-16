@@ -1,0 +1,70 @@
+# self-upgrade —— 自我升级（2026-12-17 用户裁决拆分）：
+# 发版（deploy/release）与发版之后的全部内容（restart/探针/收尾/自我观察回灌）统一独立成链。
+# core-system-developer-loop / builtin-devops-core 到验收通过即收束，不再自带升级段。
+# 触发：① 默认每天早上 8 点 timer（cron）；② chat/控制台手动触发（ManualRun）。
+apiVersion: core/v1
+kind: Workflow
+metadata:
+  name: self-upgrade
+  scope: global
+  labels:
+    core/origin: builtin
+    domain: devops
+    role: self-upgrade
+spec:
+  designRef: workflow-design/global/self-upgrade.md
+  enabled: true # 默认开启（用户裁决）
+  immutableNodes: false
+  undeletable: true
+  services:
+    involved: [deploy-system, core_system]
+    mode: act
+  llm:
+    provider: openai-default
+    model: reasoning-tier
+    tier: standard
+    nodeMapping:
+      fire: {tier: low, model: flash-tier}
+      release: {tier: standard}
+      watch: {tier: low, model: flash-tier}
+      archive: {tier: low, model: flash-tier}
+  triggers:
+    manualRun: {enabled: true} # chat/控制台手动触发
+    timer:
+      enabled: true
+      cron: "0 0 8 * * *" # 每天早上 8 点
+      resync: 10m
+  ingest:
+    dedup: {window: 30m}
+  approval:
+    mode: agent
+    autoCriteria: "常规版本升级（staging 已验证、非高敏变更）自动批准；生产配置变更/删数据/权限类转人工"
+    maxRiskLevel: high # 只有非常棘手的问题转人工（2026-12-17 裁决：审批级别=智能档）
+  systemBindings:
+    deploySystem:
+      service: deploy-system
+      resolution: default
+      connector: connectops-deploy
+      op: release
+      permissionRole: role/deploy-system-ops
+      envs: [staging, prod]
+      requireProdApproval: false
+  phases:
+    - {name: fire, phase: Idle, title: "1. 触发受理（timer 08:00 / chat 手动）", unit: gate, op: event-bind, entryEvents: [ManualRun, TimerTick]}
+    - {name: release, phase: Deploying, title: "2. 发版（deploy-system agent：pull→build→换装→restart）", unit: service, service: deploy-system, connector: connectops-deploy, op: release, permissionRole: role/deploy-system-ops}
+    - {name: watch, phase: Upgrading, title: "3. 探针观察（连续 3 次采样全 ok→收尾；否则回灌，≤3 轮）", unit: service, service: devops, op: watch-sample, params: {samples: 3, interval: 1m, allOk: finish, maxRounds: 3}}
+    - {name: archive, phase: Reporting, title: "4. 收尾（总结 + BugDoc 生命周期 + 回写 InSync）", unit: agent, executor: inner, op: archive-report, tools: [findings-read, doc-draft, tag-write], globalRuleRefs: [rule/rule_doc]}
+  transitions:
+    - {from: Idle, on: advance, to: Deploying}
+    - {from: Idle, on: "entry:ManualRun", to: Deploying}
+    - {from: Idle, on: "entry:TimerTick", to: Deploying}
+    - {from: Deploying, on: advance, to: Upgrading}
+    - {from: Upgrading, on: watch-ok, to: Reporting}
+    - {from: Upgrading, on: watch-fail, to: Deploying} # 探针失败回灌重发版（≤maxRounds）
+    - {from: Upgrading, on: escalate, to: Failed}
+  onEscalate: {action: pause, notify: bind-role}
+  onFailed:
+    backoff: 30s*2^n
+    maxAttempts: 3
+    rollbackPolicy: by-step
+    escalate: {to: root, notify: bind-role}
