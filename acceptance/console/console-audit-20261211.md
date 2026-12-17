@@ -8,7 +8,7 @@
 
 | 页面 | 路由 | 判定 | 关键缺口（issue） |
 |---|---|---|---|
-| 总览 | #/welcome（导航名「总览」） | 基本可用 | 路由/导航词形劈叉（#466）；审批清单与待处理页重复无去重视角 |
+| 总览 | #/welcome（导航名「总览」） | 基本可用 | 路由/导航形态劈叉（#466）；审批清单与待处理页重复无去重视角 |
 | 待处理 | #/approvals | 可用（分组/明细/批准驳回改后批准） | #463 修复后 env-token 全权，批准通路恢复 |
 | 任务中心 | #/tasks | 可用（四象限） | 「等人 0」与待处理 10 语义劈叉（#467） |
 | 文档（设计文档） | #/designdoc/... | 可用 | 元数据 chip 齐（docType/scope/HEAD/重要度/tag），外链可点；左栏只列 core_design 无作用域分组 |
@@ -23,7 +23,7 @@
 
 ## 2. 与概念的冲突清单（本轮实测）
 
-1. **导航词形 vs 路由词形**（#466）——深链不可达违反「信息流转迅速」目标与 chat-first 三件套（session URL 可分享）。
+1. **导航形态 vs 路由形态**（#466）——深链不可达违反「信息流转迅速」目标与 chat-first 三件套（session URL 可分享）。
 2. **等人/待处理语义分裂**（#467）——同一等待事实两个数字，违反单一真相源精神。
 3. **Proposal.landing 未消费**（#468）——概念设计 landed+landing.ref，UI 零投影，批准→产物链条断在展示面。
 4. **docChain 缺席态未渲染**（#469）——P1 验收说「缺席=灰字未声明」，实现=隐藏。v2.1 上游链可见性目标落空。
@@ -53,9 +53,9 @@
 | 页面/面 | 判定 | 新发现 |
 |---|---|---|
 | dev 工作台 #/dev-overview | 结构成立（流水线+build 闸） | **页头双渲染**（#474）；suspended run 9+ 连排堆积（并入 #471） |
-| 部署视图 #/deploy-status | **形态最佳**：声明动作 vs 真实读数对照、阻塞诚实标注（健康探针未接入=阻塞不冒充完成）、#392 旧账点名 | install/restart「已声明·控制台无执行入口」=declared-deferred 语义正确，无需立案 |
+| 部署视图 #/deploy-status | **形态最佳**：声明动作 vs 真实读数对照、阻塞诚实标注（健康探针未接入=阻塞不谎称完成）、#392 旧账点名 | install/restart「已声明·控制台无执行入口」=declared-deferred 语义正确，无需立案 |
 | 会话 #/chatlist | 可用（run 号/节点/关键词过滤） | SessionLog 3321 条平铺：条目标题=副题同名重复、无日期/workflow 分组——归入 #470 噪音家族 |
-| 路由词形 | — | #466 扩容：dev-home/deploy-view 导航项双双 404（真路由 dev-overview/deploy-status），comment 已补 |
+| 路由形态 | — | #466 扩容：dev-home/deploy-view 导航项双双 404（真路由 dev-overview/deploy-status），comment 已补 |
 
 ## 6. 平台面进展（同日）
 
@@ -68,5 +68,5 @@
 
 - **loop 分类学三环**（用户裁定，core_system@e013fee concepts/workflow.md 契约 7，已同步 77 生产读面）：issue 环 / **doc 环 doc-insync-loop（doc-apply→dev-flow→report-archive）** / chat 环（对齐后直进 doc 环）。此前「依赖提示：恢复 gh-issue-trigger 才能派发」的表述作废——文档动线独立成环。
 - 实现单：**#476**（workflow 对象 + chat profile 接线 + 首个消费者=fio-github-page 提案 sc-20261211-072150-6446）。
-- 新增 UX 立案：**#475**（会话详情底部目标对象控件双工具条堆叠+黑话——重设计词形随单）+ #475 补充（发送态文案驻留）。
+- 新增 UX 立案：**#475**（会话详情底部目标对象控件双工具条堆叠+黑话——重设计形态随单）+ #475 补充（发送态文案驻留）。
 - 平台面：插件仓 #1 关闭（pin 校准 e4f9bc7+fail-fast 守卫，workservice main→5d6d7e9）；#465 关闭（占位符 host 误杀）；生产后端已自跟踪 main（5d6d7e9）。

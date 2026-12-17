@@ -176,7 +176,7 @@ Importance(B) = clamp_{Floor(level)..100}(
   │      ⑤ 任务完成立即返回响应，并发出 SessionClosed 事件（零主链路等待）
   │
   └─► 【第三段：总结与演化 Session（异步后台段 + 独立审核 Agent 裁决）】
-         由 SessionClosed 异步拉起，总结 Agent 产出三项候选草案：
+         由 SessionClosed 异步启动，总结 Agent 产出三项候选草案：
          ① 不合理处提 Proposal（有门槛+先查重）：
             仅当遇到真实阻塞/规则冲突/文档与代码实测不一致（带 ref+hash 证据）时起草；
             提单前先调 Relevance(DraftProposal, ExistingProposals & Docs)，≥ 85 自动合并补充；
@@ -189,7 +189,7 @@ Importance(B) = clamp_{Floor(level)..100}(
          ▼
          【独立审核 Agent（Judge Agent）+ 界面人类评论因子（humanScore）裁决闸门】
          - 总结草案不直接 Apply！必须由另一独立审核 Agent 校验归因证据与同质任务相关性；
-         - 结合界面审核时的人类评论/评分因子（humanScore 0-100），审核通过后才正式 Apply 落库。
+         - 结合界面审核时的人类评论/评分因子（humanScore 0-100），审核通过后才正式 Apply 入库。
 ```
 
 ## 8. 接口面
@@ -228,7 +228,7 @@ Importance(B) = clamp_{Floor(level)..100}(
 | `affinity` | 定时（缺省 6h） | 共现统计 + 时间衰减 + 人工钉住 → 新矩阵版本（0–100） | 是（同版本不重写） |
 | `invalidate` | DocApplied | 计算 `Relevance(UpdatedDoc, B)`，**仅对 `≥ rebuildThreshold(75)` 的分片/文档标 stale 并触发重建** | 是 |
 | `prewarm` | 局部失效后 | 重建受影响的高相关 `TagCtxShard` 与 L0/L1 常驻摘要 | 是 |
-| `summarize-judge` | `SessionClosed`（异步） | 拉起第三段总结 Agent 产出归因/Rerank/Proposal 草案 → 交独立审核 Agent 裁决后落库 | 是（按 sessionId 幂等） |
+| `summarize-judge` | `SessionClosed`（异步） | 启动第三段总结 Agent 产出归因/Rerank/Proposal 草案 → 交独立审核 Agent 裁决后入库 | 是（按 sessionId 幂等） |
 
 ## 10. 事件侧（与 context 共用 0–100 因子）
 

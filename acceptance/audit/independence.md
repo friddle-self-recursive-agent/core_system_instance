@@ -51,7 +51,7 @@
 
 - 输入：ops DB（SQLite）路径；受检表=已知四表（session_heartbeat / approvals / approval_needed / rt_intake_sessions）∪ `--table` 追加 ∪ 按 `/heartbeat|approval/i` 自动发现；
 - 残留判定：任一字符串列匹配 `^l[0-9]+-`（loop 探针会话前缀，`--pattern` 可调）的行必须归零，残留行列出（rowid+列+值，上限 `--max-rows`）；
-- 孤儿判定（best-effort）：approval 类表 `session_id`/`task_id` 指向不存在活体行 → FAIL；探不到对照表 → skipped（记录在案，不冒充通过）；
+- 孤儿判定（best-effort）：approval 类表 `session_id`/`task_id` 指向不存在实际行 → FAIL；探不到对照表 → skipped（记录在案，不谎称通过）；
 - fail-closed：DB 缺失/打不开/schema 无受检表/表读取错误 → unverified，**不得当干净**；
 - 驱动：优先 `node:sqlite`，回退 sqlite3 CLI，零 npm 依赖；
 - 退出码同 3.1；JSON 行事件类型 `db-tables` / `cleanup-audit`。
@@ -73,6 +73,6 @@
 
 - 两探针零外部依赖（node 标准库 ± 系统 sqlite3 CLI），在验收节点可内联执行，不需要新部署面；
 - 解析器只覆盖 acceptance.md §4/§8 的标准形态；报告格式走样（无 probes 区、状态词手写变体）一律落入 unverified/fail——解析器的保守性是特性不是缺陷；
-- orphan 检查依赖活体对照表存在（session_heartbeat / rt_intake_sessions / sessions / tasks 等）；rt_* 表族落地（perf-lint-baseline.md §2）后对照面更完整，探针无需改动（自动发现）。
+- orphan 检查依赖实际对照表存在（session_heartbeat / rt_intake_sessions / sessions / tasks 等）；rt_* 表族落地（perf-lint-baseline.md §2）后对照面更完整，探针无需改动（自动发现）。
 
 终态制：本文档只展示最终结果，变更历史只在 git 历史。

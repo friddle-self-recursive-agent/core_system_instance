@@ -51,7 +51,7 @@ spec:
       requireProdApproval: false
   phases:
     - {name: fire, phase: Idle, title: "1. 触发受理（timer 08:00 / chat 手动）", unit: gate, op: event-bind, entryEvents: [ManualRun, TimerTick]}
-    - {name: release, phase: Deploying, title: "2. 发版（deploy-system agent：pull→build→换装→restart）", unit: service, service: deploy-system, connector: connectops-deploy, op: release, permissionRole: role/deploy-system-ops}
+    - {name: release, phase: Deploying, title: "2. 发版（deploy-system agent：pull→build→替换部署→restart）", unit: service, service: deploy-system, connector: connectops-deploy, op: release, permissionRole: role/deploy-system-ops}
     - {name: watch, phase: Upgrading, title: "3. 探针观察（连续 3 次采样全 ok→收尾；否则回灌，≤3 轮）", unit: service, service: devops, op: watch-sample, params: {samples: 3, interval: 1m, allOk: finish, maxRounds: 3}}
     - {name: archive, phase: Reporting, title: "4. 收尾（总结 + BugDoc 生命周期 + 回写 InSync）", unit: agent, executor: inner, op: archive-report, tools: [findings-read, doc-draft, tag-write], globalRuleRefs: [rule/rule_doc]}
   transitions:

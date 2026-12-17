@@ -32,17 +32,17 @@ $L/metadatainfo.sh $CS && $L/personal-info.sh && $L/single-scheme.sh $CS/core/sc
 | scheme.yaml 是 live 读面，改行必须 parse 验证后再推 | 2026-12-07 GhIssueEvent 重复行 8 空格错位→yamllint 炸→cored 装配死 | 上条 1.2 |
 | 投影 count=0 ≠ 没有；活性判定以账目为扫描基 | watchdog 投影全盲实证（sessions 投影 0 而账在写） | 判定器扫账目，投影只加速 |
 | dispatch 表序首行胜出；owner 谓词精确分流 | gh-issue-trigger 主路不扰实证 | 加派发行先查表序与谓词 |
-| 事件 dedup 窗口聚合不跨因由；dedupKey 带序号防误吞 | TickAnalyzed 键含 tick 序号 | 新事件类型 dedupKey 必须含唯一因由 |
+| 事件 dedup 窗口聚合不跨原因；dedupKey 带序号防误吞 | TickAnalyzed 键含 tick 序号 | 新事件类型 dedupKey 必须含唯一原因 |
 | tag 未声明跳过不发=无版可报不编造 | gh-release 到货实证 | 数据缺失显式缺席，禁编造（R-ENG-9） |
 | fanout 幂等恢复锚 `plan-run<N>` | WorkflowPlan 重启回读 | 长链路必带幂等恢复锚 |
-| 内置轻量环节用 inner agent（executor=?dsh\|inner） | 润滑剂裁决 | 低智商环节零拉起开销，判据=智商要求 |
+| 内置轻量环节用 inner agent（executor=?dsh\|inner） | 润滑剂裁决 | 低智商环节零启动开销，判据=智商要求 |
 | 接受面先全量对账再增量 | 收敛语义 P5 | 丢/乱/重事件最多多一次对账 |
 
 ## 3. 常用 Skill（dsh 会话内）
 
 - **文档体检 skill**：上条 1.1 序列包装；core_system 文档仓改动后必跑。
 - **验收截图**：headless chrome 批量截图 → 部署侧 tmp/ → 人读汇总进 acceptance/console/（截图本体不入库）。
-- **跨仓同步**：core_system（声明）改动 → 判断是否有实现面落点 → 有则 instance/workservice 同 commit 窗口内跟改（词形同源）。
+- **跨仓同步**：core_system（声明）改动 → 判断是否有实现面落点 → 有则 instance/workservice 同 commit 窗口内跟改（形态同源）。
 
 ## 4. 退役账
 

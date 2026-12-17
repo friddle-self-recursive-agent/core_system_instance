@@ -9,7 +9,7 @@ metadata:
   name: develop
   scope: builtin
 spec:
-  name: develop           # 域 namespace 名（小写词形，与 metadata.name 同值）
+  name: develop           # 域 namespace 名（小写形态，与 metadata.name 同值）
   parent: ""              # 父域（空=顶层）
   system: core-scope-management-system   # 宿主 system（一 scope 至多一个；N:1 允许多 scope 同宿主）
   bindings:               # #170 C2 KindView：按 scope 绑定的 kind 字段视图

@@ -15,9 +15,9 @@ ownerRefs: [{kind: ServiceDesc, name: devops}]
 | scope=devops 六项指标 | 建**一个** MetricsInfo 对象：`store: tsdb/prometheus-main` + `queries` map 六项；key 与 `system.yaml:17 spec.concepts.metrics` 一一对应 |
 | 字段格式对齐 adapter | `scheme.yaml` 的 `ServiceInstance.fields.metricsInfo: "{store: ref, queries: map}"`；与 I 仓 `instance.yaml:24`、`examples/developer-system/instances/ci/instance.yaml:13` 同形 |
 | Status 取 k8s phase | 直接投影 Running/Pending/Failed/Unknown 四相位，不另造状态机；映射与数值投影见 metrics.md §thresholds 1 |
-| 异常告警 reason | 闭集 kebab-case（phase-failed / phase-unknown / service-down / cpu-saturation / memory-saturation / session-not-started-after-grace / runtime-stale），与 Escalate `<reason>` 同词形 |
+| 异常告警 reason | 闭集 kebab-case（phase-failed / phase-unknown / service-down / cpu-saturation / memory-saturation / session-not-started-after-grace / runtime-stale），与 Escalate `<reason>` 同形态 |
 | #88 dedup 稳定键 | Escalate dedup=`<workflow>:<reason>`，workflow 固定 `builtin-devops-core`；同因刷新 payload（run 号入列表）不新建 run |
-| #90 10min 宽限 | T0=cored ready 时刻；T0+10min 内 session 未拉起不判异常，超时才进 judge A/B |
+| #90 10min 宽限 | T0=cored ready 时刻；T0+10min 内 session 未启动不判异常，超时才进 judge A/B |
 | SRE 四区 | 运行状态 / runtime / 异常告警 / 资源占用 → 六项 query 的映射见 §mapping |
 | 不改 Go/web | 本轮只落 D 契约 + 本 ImplDoc + 验收清单；装配点列 notes 交主 agent |
 
@@ -37,7 +37,7 @@ metricsInfo:
 
 ## mapping
 
-| SRE 区 | 绑定 query key | 读面字段 | 判定/词形来源 |
+| SRE 区 | 绑定 query key | 读面字段 | 判定/形态来源 |
 |---|---|---|---|
 | 运行状态 | `service-up`, `service-status` | 0/1 + `phase` label | phase 四值直取 k8s；`service-down` 受宽限约束 |
 | runtime | `service-runtime` | 秒数（启动至今） | `session-not-started-after-grace`（T0+10min）/ `runtime-stale`（心跳陈旧） |

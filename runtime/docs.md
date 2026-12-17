@@ -42,7 +42,7 @@
 
 | 温度 | 判据 | 读面行为 |
 |---|---|---|
-| hot | 活体（未终态），或最近被 apply/read；L0/L1（importance ≥ 80）恒 hot | 进热索引与 `CtxCache` |
+| hot | 实际（未终态），或最近被 apply/read；L0/L1（importance ≥ 80）恒 hot | 进热索引与 `CtxCache` |
 | warm | 已终态，但仍有活 ownerRef / D 类 `trace` 引用，或在可查窗口内 | 进索引摘要，正文按需展开 |
 | cold | 终态 + 末次 apply/read 超过 `retention.idle` | 只留 `ref + hash + 摘要` 在 DocIndex，正文在冷层 |
 
@@ -120,7 +120,7 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 
 | 路线 | 对象 | 处置 |
 |---|---|---|
-| 中间产物 | BugDoc、可行性表（R-DOC-10） | 验证 OK 后直接删条目/整文档；历史查 git，不留永久台账 |
+| 中间产物 | BugDoc、可行性表（R-DOC-10） | 验证 OK 后直接删条目/整文档；历史查 git，不留永久登记表 |
 | 有审计价值 | SessionLog、Proposal、DriftReport、审批记录 | `archive` 冷存；保留期后按 `retention.policy` 处置 |
 | 审计账本 | A 类全部（`event_log` / `apply_log` / `cleanup_log` / 属性回整账） | 冷存，永不删除 |
 
@@ -142,7 +142,7 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 | Apply / 权限系统 | 唯一写路径 + 分类路由；D 类删除走 Apply+人审；冷层读取同受 P7 裁剪 |
 | R-DOC-7 导出 | 导出与清理同范式：workflow 节点 + 水位幂等；导出只取 `exportDefault: true` |
 | Context / DocIndex | 索引是派生；冷项只留摘要+ref+hash，展开走同一检索机制 |
-| Event / 关注报告 | A 类账本与活体待办分离（event.md 规则 20）：历史条数不得当待办计数 |
+| Event / 关注报告 | A 类账本与实际待办分离（event.md 规则 20）：历史条数不得当待办计数 |
 | Revision | `resourceVersion` 既是乐观锁也是分页游标的水位来源；删除后账本仍在 |
 | storage-system | 大正文/产物落文件层，docs 只留 ref+hash；冷层 sqlite 亦属文件层 |
 
@@ -166,7 +166,7 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 | 风险 | 等级 | 说明 | 缓解 |
 |---|---|---|---|
 | 分页水位漂移 | ⚠️ 中 | 分页期间有新写入 → 对账拿到重复/漏项 | keyset 游标 + 固定 `highWaterRv` 快照 |
-| 冷化误判活体 | ⚠️ 中 | 有活引用的终态项被搬走，`trace` 检测误判孤儿 | `after: terminal` + 活 ownerRef/trace 闸 + 保留 ref+hash 摘要 |
+| 冷化误判实际 | ⚠️ 中 | 有活引用的终态项被搬走，`trace` 检测误判孤儿 | `after: terminal` + 活 ownerRef/trace 闸 + 保留 ref+hash 摘要 |
 | 清理误删 | ⚠️ 中 | 删掉仍被引用或有审计价值的运行时产物 | 引用闸 + 权限闸 + dry-run + 三语义分立（优先 invalidate/archive） |
 | 冷层膨胀 | ⚠️ 低 | 冷存只增不减，最终占满磁盘 | A 类保留期 30d/critical 1y；R 类两路清理；冷层体积观测 |
 | 跨进程写竞争 | ⚠️ 中 | 多 cored 共库时冷化水位与分页快照打架 | 单写者归属 + DB 轮询代际通知（open-questions#storage 跟进） |

@@ -22,27 +22,27 @@ labels: {tier: runtime}
 3. **投影≠账本**：任何判定以账目/存储为扫描基，内存投影只做加速；「投影 count=0」不等于「没有」。
 4. **幂等优先**：写路径先想幂等锚（dedupKey/plan-run<N>/同名查重）；状态迁移表驱动，落点=查表非 if 链。
 5. **错误三件套**：包装上下文（%w）、留痕（event/log）、可判定（错误词与 scheme 事件词同源）；禁吞错误返回 nil。
-6. **事件不丢**：already-running 时 pending 持久化 + 循环退出自动拉起；dedup 窗口聚合不跨因由。
+6. **事件不丢**：already-running 时 pending 持久化 + 循环退出自动启动；dedup 窗口聚合不跨原因。
 
 ## 3. TypeScript/JS（plugin/console）
 
 1. 按「模块/屏」拆；统一 library：marked+dompurify / js-yaml / diff / fast-json-patch / coder/websocket；自写解析器一律迁移。
 2. XSS 硬门：渲染必过 dompurify，禁裸 innerHTML（R-UX-4）。
 3. 对象级缓存按 resourceVersion；`document.hidden` 暂停轮询（engineering.md §2④）。
-4. dsh 原生 token，不自造第二套视觉词形（R-UX-5）。
+4. dsh 原生 token，不自造第二套视觉形态（R-UX-5）。
 
-## 4. 词形与命名
+## 4. 形态与命名
 
-- 代码词形=scheme 词形=文档词形，三处同源；改词形必须三处同一 commit（R-ENG-4）。
+- 代码形态=scheme 形态=文档形态，三处同源；改形态必须三处同一 commit（R-ENG-4）。
 - kind/docType/事件词注册先行：kind 未注册即写=全拒，「先注册后写」是 scheme 闸第一纪律。
 - 界面文案禁工程黑话（R-UX-3）；机器 kv 不进人读面（R-UX-13）。
 
 ## 5. 提交纪律
 
 1. 提交信息=`类型(域): 一句话`，body 带裁决锚（日期+裁决词）与实证（run id/探针输出）。
-2. 文档改动与代码改动同 commit（词形同源不劈叉）；scheme.yaml 单独 commit 且先 parse。
+2. 文档改动与代码改动同 commit（形态同源不劈叉）；scheme.yaml 单独 commit 且先 parse。
 3. push 前本地门：`go test`/`npm test` + `tools/docs-lint/` 全绿；红不许 push。
-4. md5 相同/去抖窗口命中=幂等跳过（换装序列契约 concepts/cli.md §11，参考实现 workservice `deploy/selfupdate_core.sh`，默认 dry-run）。
+4. md5 相同/去抖窗口命中=幂等跳过（替换部署序列契约 concepts/cli.md §11，参考实现 workservice `deploy/selfupdate_core.sh`，默认 dry-run）。
 
 ## 6. 机读门
 

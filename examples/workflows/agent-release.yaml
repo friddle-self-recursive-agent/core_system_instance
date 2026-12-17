@@ -50,7 +50,7 @@ spec:
       interval: 6h
       cron: "0 */6 * * *"
   entryPoints:
-    - {node: build-check, phase: Idle, enabled: true, events: [DocApplied], docTypes: [ImplDoc, VerifyDoc], description: "入口 1：业务 agent 相关代码合并/文档落库（DocApplied）即检查构建"}
+    - {node: build-check, phase: Idle, enabled: true, events: [DocApplied], docTypes: [ImplDoc, VerifyDoc], description: "入口 1：业务 agent 相关代码合并/文档入库（DocApplied）即检查构建"}
   ingest:
     dedup: {window: 15m}
     group: {by: repo, max: 10}

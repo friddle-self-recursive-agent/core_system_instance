@@ -20,7 +20,7 @@ Event(type=MetricThreshold|ExternalChanged, level≥error)
   ▼
 core-system-developer-loop
   节点1 监听日志与 Event ─→ 节点2 Agent 判断 ─→ 节点3 审批（human|agent|auto 可切）
-  ─→ 节点4 Doc Apply（修复方案/临时 BugDoc 落库） ─→ 节点5 developer-system（pull/build/产物 digest）
+  ─→ 节点4 Doc Apply（修复方案/临时 BugDoc 入库） ─→ 节点5 developer-system（pull/build/产物 digest）
   ─→ 节点6 验收（探针复测） ─→ 节点7 deploy-system（发布/回滚） ─→ 节点8 总结归档+Status 回写
 ```
 
@@ -45,8 +45,8 @@ core-system-developer-loop
 
 | 项 | 评级 | 说明 |
 |---|---|---|
-| 入口 1（Event/日志触发） | ✅ | workflow 引擎已实现并活体（entryPoints 双入口，scheme dispatch 直达） |
-| 审批闸/通知 | ✅ | AwaitingApproval 挂起-恢复+ApprovalNeeded 通知已活体；权限双态默认弹窗 |
+| 入口 1（Event/日志触发） | ✅ | workflow 引擎已实现并实际（entryPoints 双入口，scheme dispatch 直达） |
+| 审批闸/通知 | ✅ | AwaitingApproval 挂起-恢复+ApprovalNeeded 通知已实际；权限双态默认弹窗 |
 | BugDoc 收尾可配 | ✅ | 节点 8 postActions/bugDocPolicy 已声明面可增删 |
 | 探针验收 | ✅ | VerifyDoc.probes+Verifying 相位既有机制 |
 | 发布门槛 | ✅ | DeployDesign.envs 声明+deploy 渠道 ConnectorOps 绑定（渠道=部署侧变体） |

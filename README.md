@@ -45,7 +45,7 @@
 - [runtime/builtin-flows.md](runtime/builtin-flows.md)：内置能力流程总表（研发/发布/备份/认证/事件/指标/workflow 生命周期）
 - [runtime/bootstrap.md](runtime/bootstrap.md)：自举（bootstrap）设计
 - [layout.md](layout.md)：目录即对象规范（文档库物理布局）
-- [examples/](examples/)：developer-system 走查示例
+- [examples/](examples/)：developer-system 检查示例
 
 ## 状态与对账
 - 每份 ImplDoc 有 mapping 段（Desc 条款→实现），Desc 变更后由 Workflow 对账此处是否过期（文档过期=drift）。

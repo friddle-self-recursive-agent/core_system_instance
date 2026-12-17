@@ -29,7 +29,7 @@
 - **git=导出/公开（output/public）**：不再作为写路径权威。按规则**定时**从 sqlite 导出 git 工作树 → commit → push 远程；git 历史=导出快照，**不是逐次写账本**；导出失败只告警，不回滚 sqlite 写；频率/分支/远程目标=部署侧配置；
 - **迁移**：`--docs <旧 git 布局根>` 对空库一次性种子导入，保留各对象 `resourceVersion`；非空库不导入（幂等）；
 - **兼容期**：非 root 部署可显式 `--docs-backend git`（第二实例等），迁移后同上；root 不允许；
-- **逐次正文历史**：sqlite 后端当前无逐次内容快照，`GET /v1/rev-content` 返回 503 诚实降级；`apply_log` 仍有操作流水（谁/何时/rv/结果）。`doc_history` 或等价读面为下一段（不得用周期 git 快照冒充逐次历史）。
+- **逐次正文历史**：sqlite 后端当前无逐次内容快照，`GET /v1/rev-content` 返回 503 诚实降级；`apply_log` 仍有操作流水（谁/何时/rv/结果）。`doc_history` 或等价读面为下一段（不得用周期 git 快照谎称逐次历史）。
 
 ## 2. ops DB 表（v1）
 
@@ -40,9 +40,9 @@ apply_log    (ts, field_manager, subject, obj, resource_version, result, policy_
              -- repository 双写落（Write 契约冻结不携主体），归属看 field_manager
              -- v0.55（R-9 构建生效链判别面）：apply_log 升为「构建生效链对账」的数据源——
              -- field_manager=workflow:bind ∧ reason_ref 前缀 workflow-bind: 的行=绑定器流水
-             -- （ok=落库后版本/noop=幂等重入照落现值），`GET /v1/workflows` 行集 reconcile 键
+             -- （ok=入库后版本/noop=幂等重入照落现值），`GET /v1/workflows` 行集 reconcile 键
              -- 消费（skeletonRv↔lastBindRv 对账 chain 三词——cored-bridge.md §2 v0.55；
-             -- 账本不删=对象键跨生命周期复用时旧 rv 高位如实参与判定=divergent 真实历史词形）
+             -- 账本不删=对象键跨生命周期复用时旧 rv 高位如实参与判定=divergent 真实历史形态）
 event_log    (ts, event_id, type, source, involved, dedup_key, severity, routed_to)
 control_log  (ts, root_agent, primitive, target_agent, task_id, result)   -- 直控审计
 approval_log (ts, approval_id, obj, decision, judged_by, field_manager, resource_version, reason_ref)
@@ -53,20 +53,20 @@ approval_log (ts, approval_id, obj, decision, judged_by, field_manager, resource
              -- 请求级主体 ID 口径，全空=anonymous）；approval_id=判定流水键（现口径
              -- "draft:<kind>/<scope>/<name>"——同键覆盖=最新判定；A44 落地后承审批 dedup 键）。
              -- 现落地面=console 审批屏两判定：批准=fromDraft apply（fieldManager=console:approve）非
-             -- dry-run 成功→granted 行（resource_version=落库后 rv；noop 幂等重入照落，rv=面上现值
+             -- dry-run 成功→granted 行（resource_version=入库后 rv；noop 幂等重入照落，rv=面上现值
              -- ——判定发生了，只是零变更可落）；驳回=DELETE 弃稿成功→rejected 行（resource_version=0
-             -- ——弃稿零文档面动作，判定仍落账）。apply_log 双账并存不互斥（apply_log=落库流水，
+             -- ——弃稿零文档面动作，判定仍入库）。apply_log 双账并存不互斥（apply_log=入库流水，
              -- approval_log=审批判定流水——审计问"谁批了什么何时决"不再靠 field_manager 字符串考古）。
-             -- 账面非权威：落账失败不翻转写路径结果（stderr 注记，DB 可重建）；不参与 §3 对账不变量。
+             -- 账面非权威：入库失败不翻转写路径结果（stderr 注记，DB 可重建）；不参与 §3 对账不变量。
 escalate_log (ts, from_workflow, reason, chain_depth)
 draft        (kind, scope, name, content, field_manager, reason_ref, base_rv, created_at, updated_at)
              -- PRIMARY KEY (kind, scope, name)；v0.10：草稿缓存持久化面（apply.md §1 编辑与
-             -- 发布分离）——随 --ops-db 持久化部署决策一并注入：给定 --ops-db=落稿/弃稿写穿
+             -- 发布分离）——随 --ops-db 持久化部署决策一并注入：给定 --ops-db=写入/弃稿写穿
              -- 本表 + cored 启动恢复；缺省内存语义不变（重启即清，草稿可重放）
  session_heartbeat (session_id PK, ts, phase, last_action, task_name, long_task, heal_attempts, healed_at, state, updated_at)
               -- v0.54（KI-003 会话活性账面，agent-session.md §7/§8）：心跳=upsert 即续租（watchdog
               -- 扫描键=updated_at < now-阈值=停滞候选）；state ∈ {live, suspected-stall（判定态词=
-              -- SuspectedStall 的 DB 词形，event.md 规则 14b 判定/事件词分立）, long-task, healed,
+              -- SuspectedStall 的 DB 形态，event.md 规则 14b 判定/事件词分立）, long-task, healed,
               -- escalated}（闭合集）；task_name/long_task=长任务显式化字段（LongTaskRunning 判据：
               -- 声明长任务或有进展心跳=不判停滞）；heal_attempts/healed_at=自愈链留痕（第一动作=
               -- 注入固定 prompt「继续」，连续无效达 --heal-retry-limit 升级 Escalate）；**状态迁移不写

@@ -10,13 +10,13 @@
 #            两份声明必然漂移（一处改验收条件另一处不改），且它自己从未被物化
 #            （workflows=0），引用面无处可挂。
 #   本稿   = **开发流程的唯一权威声明**（development flow, single source of truth）：
-#            「落稿→计划/设计→审批→开发→验收（含设计图像认证）→发版→收尾」这一段
+#            「写入→计划/设计→审批→开发→验收（含设计图像认证）→发版→收尾」这一段
 #            只在本 workflow 写一次；异常巡检入口保留，但它只是本流程的第二个入口，
 #            不再另立一套开发段。
 #
 # 依赖关系（§1.4 子 workflow 引用面：unit=workflow + workflow + entryNode）：
 #   core-system-developer-loop  --entryNode: developer-system-->  builtin-devops-core
-#   gh-issue-trigger（子链）     --entryNode: developer-system-->  builtin-devops-core
+#   gh-issue-trigger（子流程）     --entryNode: developer-system-->  builtin-devops-core
 #   引用循环（A 引 B、B 引 A）= Apply 拒绝（workflow.ValidateRefCycle）；本 workflow
 #   不反向引用两者，依赖图恒为 DAG。
 #
@@ -63,7 +63,7 @@ spec:
       service-up: {tier: low, model: flash-tier}
       watch: {tier: low, model: flash-tier}
   globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/rule_ux, rule/rule_pub, rule/issue-judge]
-  # —— 入口声明（两条：文档落库 / 运行期异常）——
+  # —— 入口声明（两条：文档入库 / 运行期异常）——
   triggers:
     events:
       types: [DocApplied, Escalate, MetricThreshold, ReconcileTick]
@@ -75,12 +75,12 @@ spec:
       enabled: false
       events: [DocApplied]
       docTypes: [Goal, Desc, Rule, WorkflowDesign, CodeDesign, DeployDesign, ImplDoc, PlanDoc, BugDoc, Workflow]
-      description: "入口 1（主入口）：对话/控制台 docApply 落库触发 DocApplied——设计文档无问题就生成 BugDoc，直接切入开发流程，跳过判断与巡检（doc-apply→计划设计→审批→开发→验收→发版→收尾）"
+      description: "入口 1（主入口）：对话/控制台 docApply 入库触发 DocApplied——设计文档无问题就生成 BugDoc，直接切入开发流程，跳过判断与巡检（doc-apply→计划设计→审批→开发→验收→发版→收尾）"
     - node: judge
       phase: Analyzing
       enabled: true
       events: [Escalate, MetricThreshold, ReconcileTick]
-      description: "入口 2：devops 域异常/阈值/巡检/页面请求——先过判断（六重闸），proposal 并入入口 1 的开发段，up 走服务拉起分支；Escalate 以 cored ready 起算 10min 宽限，dedup=<workflow>:<reason>"
+      description: "入口 2：devops 域异常/阈值/巡检/页面请求——先过判断（六重闸），proposal 并入入口 1 的开发段，up 走服务启动分支；Escalate 以 cored ready 起算 10min 宽限，dedup=<workflow>:<reason>"
   logSource:
     events: [Escalate, MetricThreshold, ReconcileTick]
     minLevel: info
@@ -124,7 +124,7 @@ spec:
     conditions:
       - {id: lint-rules, kind: code, title: "代码 Lint 与规则审核 (R-PUB-1 / R-DOC-6 / R-ENG-7 ≤800行)", command: "connectops-code-audit/audit", required: true}
       - {id: unit-tests, kind: test, title: "后端与前端单元/集成测试全绿 (go test ./... & node --test)", command: "go test ./... && npm test", required: true}
-      - {id: live-probe, kind: agent, title: "活体探针：真起服务/真打接口，无假数据无报错", command: "agent-verify", required: true}
+      - {id: live-probe, kind: agent, title: "实际探针：真起服务/真打接口，无假数据无报错", command: "agent-verify", required: true}
       - {id: reality-check, kind: agent, title: "改动真实性核对：对照 issue/需求/diff 逐项判断是否真的改了；必要时 chrome-driverless 浏览器截图取证", command: "agent-verify", required: true}
       - {id: bugdoc-clean, kind: agent, title: "临时 BugDoc 验证通过后按 postActions 收尾 (R-DOC-10)", command: "doc-clean-check", required: false}
   # —— 设计图像认证（用户 2026-12-03：「设计图像的图片认证」）——
@@ -152,20 +152,20 @@ spec:
   phases:
     - {name: event-bind, phase: Idle, title: "0. 入口绑定（gate 控制节点，非执行单元）", unit: gate, op: event-bind, entryEvents: [DocApplied, Escalate, MetricThreshold, ReconcileTick]}
     - {name: judge, phase: Analyzing, title: "1. 判断（异常六重闸：proposal/up/close/blacklist/bind/ignore）", unit: agent, op: judge-devops, globalRuleRefs: [rule/issue-judge], outputs: [worth_fixing, proposal, up, close, blacklist, bind, ignore], params: {maxRounds: 3}, entryEvents: [Escalate, MetricThreshold, ReconcileTick]}
-    - {name: doc-apply, phase: Planning, title: "2. Doc Apply 落稿（设计无问题→BugDoc；计划项→修复要点）", unit: agent, executor: inner, op: apply-doc, globalRuleRefs: [rule/rule_doc], entryEvents: [DocApplied]}
+    - {name: doc-apply, phase: Planning, title: "2. Doc Apply 写入（设计无问题→BugDoc；计划项→修复要点）", unit: agent, executor: inner, op: apply-doc, globalRuleRefs: [rule/rule_doc], entryEvents: [DocApplied]}
     - {name: plan-design, phase: Designing, title: "3. 计划与设计（plan session：PlanDoc + 设计文档，人可见可评；不阻塞执行）", unit: agent, executor: dsh, op: plan-design, outputs: [PlanDoc, ImplDoc], globalRuleRefs: [rule/rule_eng, rule/rule_doc], entryEvents: ['sub:dev-plan']}
-    - {name: approval-gate, phase: AwaitingApproval, title: "4. 审批闸（mode=agent 自审批 + DocumentDiff 判决留痕；超险转人工）", unit: gate, op: approval-check}
+    - {name: approval-gate, phase: AwaitingApproval, title: "4. 审批闸（mode=agent 自动审批 + DocumentDiff 判决留痕；超险转人工）", unit: gate, op: approval-check}
     - {name: developer-system, phase: Executing, title: "5. 开发（developer-system agent：拉代码/worktree/编辑/build/commit）", unit: service, service: developer-system, connector: connectops-developer, op: develop, permissionRole: role/developer-system-ops, contextPassing: {previousRound: true, fields: [judge, planItem, plan, diff, approval]}, entryEvents: ['sub:dev-execute']}
     - {name: converge, phase: InSync, title: "7. 收束（验收通过状态回写 InSync；发版/探针/观察已拆至 self-upgrade）", unit: gate, op: event-bind}
-    - {name: verify, phase: Verifying, title: "6. 验收（对照 issue/需求/diff 逐项核对改动真实性；lint/测试/活体探针；必要时 chrome-driverless 浏览器截图取证；fail=打回开发）", unit: service, service: developer-system, op: acceptance, globalRuleRefs: [rule/rule_ux, rule/rule_eng], contextPassing: {previousRound: true, fields: [issue, planItem, diff, verifyConditions]}}
-    # —— 异常分支：up（服务拉起）→ watch（连续 3 次采样全 ok 收束；失败回灌判断）——
+    - {name: verify, phase: Verifying, title: "6. 验收（对照 issue/需求/diff 逐项核对改动真实性；lint/测试/实际探针；必要时 chrome-driverless 浏览器截图取证；fail=打回开发）", unit: service, service: developer-system, op: acceptance, globalRuleRefs: [rule/rule_ux, rule/rule_eng], contextPassing: {previousRound: true, fields: [issue, planItem, diff, verifyConditions]}}
+    # —— 异常分支：up（服务启动）→ watch（连续 3 次采样全 ok 收束；失败回灌判断）——
   transitions:
     # —— 入口边（含引用面 entry:<事件>：子 run 由 dispatchNested 建，切入指定节点）——
     - {from: Idle, on: advance, to: Analyzing} # 事件入口：先判
-    - {from: Idle, on: "entry:DocApplied", to: Planning} # docApply 主入口：直接落稿
-    - {from: Idle, on: "entry:sub:dev-request", to: Planning} # 引用入口：审批后待落稿的修复请求
+    - {from: Idle, on: "entry:DocApplied", to: Planning} # docApply 主入口：直接写入
+    - {from: Idle, on: "entry:sub:dev-request", to: Planning} # 引用入口：审批后待写入的修复请求
     - {from: Idle, on: "entry:sub:dev-plan", to: Designing} # 引用入口：已过审批，从计划设计接（core-system-developer-loop）
-    - {from: Idle, on: "entry:sub:dev-execute", to: Executing} # 引用入口：已有落稿，直接开发（gh-issue-trigger 子链）
+    - {from: Idle, on: "entry:sub:dev-execute", to: Executing} # 引用入口：已有写入，直接开发（gh-issue-trigger 子流程）
     - {from: Idle, on: "entry:Escalate", to: Analyzing}
     - {from: Idle, on: "entry:MetricThreshold", to: Analyzing}
     - {from: Idle, on: "entry:ReconcileTick", to: Analyzing}
@@ -178,7 +178,7 @@ spec:
     - {from: Analyzing, on: blacklist, to: InSync}
     - {from: Analyzing, on: bind, to: InSync}
     - {from: Analyzing, on: ignore, to: InSync}
-    # —— 开发主线（落稿→计划设计→审批→开发→验收→图像认证→发版→收尾）——
+    # —— 开发主线（写入→计划设计→审批→开发→验收→图像认证→发版→收尾）——
     - {from: Planning, on: advance, to: Designing}
     - {from: Designing, on: advance, to: AwaitingApproval}
     - {from: AwaitingApproval, on: advance, to: Executing}

@@ -84,7 +84,7 @@ Workflow 引擎 = core 内的一段**确定性代码**（状态机 + 触发器 +
 | 两个并发任务冲突 | 在 `Apply` 这一关被乐观锁拦截（最终一致）：第一个任务 Apply 后，第二个任务判断有无实质冲突；有冲突**直接询问「暂停第一个任务（`pause-first`）还是放弃当前任务（`abort-current`）」** |
 | 步骤失败与回滚 | 按步骤/工具声明的 `rollback: {policy: never|auto|ask|optional, type: irreversible|code|agent|human, description, docRef?}` 处理：先判定要不要回滚（可询问），再按 `irreversible`（不可逆）/ `code`（代码回滚）/ `agent`（Agent 读回滚文档回滚）/ `human`（人按文档回滚）分派 |
 | 外部系统不可信内容 | 默认内部系统 `trustLevel: trusted`；外部 `Provider`/`ConnectorOps` 标 `trustLevel: external`，在 Workflow 级可配置 `trustGate`（`mode: code | agent`）先判断一遍内容是否 OK |
-| 修复震荡 | CoolDown + maxMutationsPerTick + DriftReport 记录防重 |
+| 修复震荡 | CoolDown + maxMutationsPerTick + DriftReport 记录防重复 |
 | 重试耗尽 | Escalated（一等终态，非异常） |
 | 审批长时间无人处理 | Notification 重发 + Escalate 上溯（无 SLA 机器，A35/A32） |
 | 事件风暴 | dedupKey 聚合 + Workflow 最小间隔 |
@@ -200,60 +200,60 @@ Workflow spec（新入库/变更）
 | 步 | 执行体 | 产物 | 验收判据 |
 |---|---|---|---|
 | 骨架+节点接线 | **cored 绑定物化器**（`--allow-apply` 写面开启时装配；DocApplied×Workflow 订阅 + 装配期存量枚举初值——metrics 阈值桥 v0.47 同款范式） | 同名（或 `spec.connector` 覆写）ConnectorOps 对象：`spec.workservice=workflow-engine` + `spec.workflow=<锚名>` + `spec.ops=[flow]` + `spec.flow.nodes`（节点名/标题/unit/op/connector/provider 投影——unit 声明缺省 session，跨服务=agent 调 agent 待节点声明 `unit: agent` 表达） | apply 后 `GET /v1/objects/ConnectorOps/<名>` 200 且 flow.nodes=生效相位投影；改 spec 再 apply → 对象 rv+1（`/v1/history` diff 可查）；幂等重入=noop 零提交 |
-| 实现代码（connectOps） | **apply-workflow agent**（连 developer-system 闭环，§8） | 实现仓 OpsConnector 代码+WorkService 六面体补全 | declared-deferred（需要 developer-system 拉起；运行时不做代码即兴——红线不变） |
+| 实现代码（connectOps） | **apply-workflow agent**（连 developer-system 闭环，§8） | 实现仓 OpsConnector 代码+WorkService 六面体补全 | declared-deferred（需要 developer-system 启动；运行时不做代码即兴——红线不变） |
 
 - **所有面语义**：物化器只写 `labels[core/origin]=workflow-bind` 标注的对象（自己物化的骨架）——人/agent 已写的 ConnectorOps 实现零盲写；骨架翻转为实现=实现在该对象上继续演进（label 由实现侧改写）。
 - **绑定解析**：生效对象（override 优先）`spec.connector` → 归一化（`connector-ops/<name>` 前缀剥离）；未声明=同名。解析结果入聚合面 `execution` 投影：`{state: bound|unbound, connector, connectorScope, skeleton}`——unbound=绑定名解析成功而 ConnectorOps 对象缺席（缺口可见）；skeleton=true=对象仍为物化器骨架（origin=workflow-bind），实现代码未落。
 - **宿主 WorkService**：`workflow-engine`（global/workservices/，content round）——flow ConnectorOps 的实现落点声明（impl ref=workservice 仓 workflow 包，即 cored 引擎自身=骨架执行面）；真实节点内容实现=apply-workflow agent 面。
 - **builtin 无文档 workflow**（core-workflow/default-task 等）：绑定=同名，无文档对象即无物化触发 → 决策面 unbound（缺口不静默——其实现=引擎内置态机，connectDef 缺席照实可见）。
 
-### 11.2 apply-workflow agent 拉起形态（2026-11-26，R-8 轮——派单受理投影首段）
+### 11.2 apply-workflow agent 启动形态（2026-11-26，R-8 轮——派单受理投影首段）
 
 §11.1 两步之间的**接口面**：骨架（步 1）→ 实现代码（步 2）怎么交棒。首段=机械派单面：
 
-- **触发接线**：物化器一次真实物化动作（`created|updated`——骨架新建/更新，即「该版本实现未落」的机械签名）→ 记一条对 `apply-workflow` 锚的**派单受理投影**：`GET /v1/agents/dispatches`（`{count, accepted, dropped, dispatches:[{seq, agent, status, autoLevel, action, workflow, scope, connector, rv, eventId, at}]}`）——rv=骨架落库后版本（实现侧 diff 基线）、eventId=DocApplied 回执（来源链可回指 event_log/apply_log）。`noop`（幂等重入零差异）/`skipped`（非本物化器所有面）**不派单**——无新实现可做，不制造噪音。
-- **诚实投影（wake 面同构）**：**派单受理 ≠ agent 会话已拉起**——真实拉起=dsh 会话挂载（cross-agent.md §5.7 #2/#3：preset 基座+setup 注入；agent-session.md §3 子 agent 进程），declared-deferred。受理投影只证明「骨架→agent 派单接口面已接线」。
-- **AUTOLEVEL=ask（§8 默认）**：投影行 `autoLevel: ask` 数据面在册（级别管"问不问"——ask 批准/拉起动作面随真实拉起段落地；准入与 AUTOLEVEL 正交，agent-session.md §2）。
+- **触发接线**：物化器一次真实物化动作（`created|updated`——骨架新建/更新，即「该版本实现未落」的机械签名）→ 记一条对 `apply-workflow` 锚的**派单受理投影**：`GET /v1/agents/dispatches`（`{count, accepted, dropped, dispatches:[{seq, agent, status, autoLevel, action, workflow, scope, connector, rv, eventId, at}]}`）——rv=骨架入库后版本（实现侧 diff 基线）、eventId=DocApplied 回执（来源链可回指 event_log/apply_log）。`noop`（幂等重入零差异）/`skipped`（非本物化器所有面）**不派单**——无新实现可做，不制造噪音。
+- **诚实投影（wake 面同构）**：**派单受理 ≠ agent 会话已启动**——真实启动=dsh 会话挂载（cross-agent.md §5.7 #2/#3：preset 基座+setup 注入；agent-session.md §3 子 agent 进程），declared-deferred。受理投影只证明「骨架→agent 派单接口面已接线」。
+- **AUTOLEVEL=ask（§8 默认）**：投影行 `autoLevel: ask` 数据面在册（级别管"问不问"——ask 批准/启动动作面随真实启动段落地；准入与 AUTOLEVEL 正交，agent-session.md §2）。
 - **观测面非账本**：受理投影=进程内环（有界，重启归零=幂等重入不重复派单的语义锚）；持久态=骨架对象本体（聚合面 `execution.skeleton=true`）+ apply_log 审计（fieldManager=workflow:bind）——投影丢失不致实现缺口静默。
-- **余量（declared-deferred）**：会话真实拉起与 ask 批准动作面（ApprovalNeeded→人批→spawn）、watch-only 自监控闭环（§8）、developer-system 代码化调用——随 agent-session 域落地轮扩。
+- **余量（declared-deferred）**：会话真实启动与 ask 批准动作面（ApprovalNeeded→人批→spawn）、watch-only 自监控闭环（§8）、developer-system 代码化调用——随 agent-session 域落地轮扩。
 
-### 11.3 拉起投影面第二段（2026-11-26，R-9 轮——派单行携节点接线载荷 nodes）
+### 11.3 启动投影面第二段（2026-11-26，R-9 轮——派单行携节点接线载荷 nodes）
 
-§11.2 首段的下一步接口面：受理行从「有派单事实」升为「拉起输入面」——派单受理行（kind=workflow）新增 `nodes` 键（v0.55），载荷=骨架 `spec.flow.nodes` 节点清单投影（name/title/unit/op/connector/provider，`flowbind.NodesOf` 单点真相——聚合面 executionFlow 键消费同一投影零硬编码）。apply-workflow 真实拉起时其输入=该节点清单（每个节点=一段接线契约：unit=session 走宿主会话、unit=agent 走跨服务 agent 调用、connector/provider 落实现落点）。**红线不变**：拉起输入面在册≠已拉起——受理投影仍非会话挂载，真实执行仍 observe（红线 a）；本面只证明「骨架→agent 的交棒载荷已带接线契约」，不新增任何自动执行。
+§11.2 首段的下一步接口面：受理行从「有派单事实」升为「启动输入面」——派单受理行（kind=workflow）新增 `nodes` 键（v0.55），载荷=骨架 `spec.flow.nodes` 节点清单投影（name/title/unit/op/connector/provider，`flowbind.NodesOf` 单点真相——聚合面 executionFlow 键消费同一投影零硬编码）。apply-workflow 真实启动时其输入=该节点清单（每个节点=一段接线契约：unit=session 走宿主会话、unit=agent 走跨服务 agent 调用、connector/provider 落实现落点）。**红线不变**：启动输入面在册≠已启动——受理投影仍非会话挂载，真实执行仍 observe（红线 a）；本面只证明「骨架→agent 的交棒载荷已带接线契约」，不新增任何自动执行。
 
-**构建生效链判别面随行（R-9 主增量——workflow 运行管理屏判别三问）**：①构建产物 digest=骨架对象落库 rv（`skeletonRv`）；②生效对象 rv=ConnectorOps 面上现值；③对账=骨架 rv ↔ 最近绑定器 apply 行 rv（apply_log fieldManager=workflow:bind 行——ok=落库后版本/noop=幂等重入照落现值）→ chain 三词 `consistent|divergent|absent`：divergent=对象在绑定器之外演进过（骨架翻转为实现后物化器零盲写，实现侧 diff 基线=lastBindRv——链分裂可见不静默）。读口=`GET /v1/workflows` 行集四键 `reconcile`/`executionFlow`/`executionDigest`/`executionHistory`（v0.55 新载荷键=代际判别器）；呈现=console workflows 屏「生效链」列+wf 详情配置 tab 生效链行+流程图 tab 骨架节点 × run 相位对账投影（节点态四词着色 ◉当前·✓已过·○未至·⤫不在序列——off-flow=对账缺口可见）。细化验收线=console-adoption.md §1.29（L57-01…11）。
+**构建生效链判别面随行（R-9 主增量——workflow 运行管理屏判别三问）**：①构建产物 digest=骨架对象入库 rv（`skeletonRv`）；②生效对象 rv=ConnectorOps 面上现值；③对账=骨架 rv ↔ 最近绑定器 apply 行 rv（apply_log fieldManager=workflow:bind 行——ok=入库后版本/noop=幂等重入照落现值）→ chain 三词 `consistent|divergent|absent`：divergent=对象在绑定器之外演进过（骨架翻转为实现后物化器零盲写，实现侧 diff 基线=lastBindRv——链分裂可见不静默）。读口=`GET /v1/workflows` 行集四键 `reconcile`/`executionFlow`/`executionDigest`/`executionHistory`（v0.55 新载荷键=代际判别器）；呈现=console workflows 屏「生效链」列+wf 详情配置 tab 生效链行+流程图 tab 骨架节点 × run 相位对账投影（节点态四词着色 ◉当前·✓已过·○未至·⤫不在序列——off-flow=对账缺口可见）。细化验收线=console-adoption.md §1.29（L57-01…11）。
 
 ### 11.4 派单第二来源：Proposal 批准派单（2026-11-26，能力 B 轮——concepts/proposal.md）
 
-apply-workflow 锚的派单投影自 v0.51 起有**第二触发源**：Proposal（需求提案，core_design concepts/proposal.md——console 提需求→审批→派工的一等对象）对象以 `spec.status=approved` 落库 → 一条派单受理投影（同 face `GET /v1/agents/dispatches`，行 `kind=proposal`——v0.50 骨架派单行补 `kind=workflow` 投影，新载荷键=代际判别器）。与骨架派单的分工：骨架派单=「骨架→实现代码」的交棒（步 1→步 2）；Proposal 派单=「需求→执行体」的交棒（批准后 agent 产出=文档草稿（docsRoot 对象）或部署侧任务文件，落点声明=spec.landing 产物指针）。载荷带 proposal 名/目标（title/summary）/验收标准（acceptance）/priority/proposer——执行体输入随行（agent 面余量=真实拉起后消费）；审批链复用（ApprovalNeeded 提交分流自产 + ApprovalGranted/Rejected 判定事件 + approval_log 账）与状态机词汇见 proposal.md §4/§5。**红线不变**：派单受理≠拉起；Proposal 不 enable 任何 workflow、不自动执行代码。
+apply-workflow 锚的派单投影自 v0.51 起有**第二触发源**：Proposal（需求提案，core_design concepts/proposal.md——console 提需求→审批→派工的一等对象）对象以 `spec.status=approved` 入库 → 一条派单受理投影（同 face `GET /v1/agents/dispatches`，行 `kind=proposal`——v0.50 骨架派单行补 `kind=workflow` 投影，新载荷键=代际判别器）。与骨架派单的分工：骨架派单=「骨架→实现代码」的交棒（步 1→步 2）；Proposal 派单=「需求→执行体」的交棒（批准后 agent 产出=文档草稿（docsRoot 对象）或部署侧任务文件，落点声明=spec.landing 产物指针）。载荷带 proposal 名/目标（title/summary）/验收标准（acceptance）/priority/proposer——执行体输入随行（agent 面余量=真实启动后消费）；审批链复用（ApprovalNeeded 提交分流自产 + ApprovalGranted/Rejected 判定事件 + approval_log 账）与状态机词汇见 proposal.md §4/§5。**红线不变**：派单受理≠启动；Proposal 不 enable 任何 workflow、不自动执行代码。
 
 ### 11.5 ask 批准动作面（2026-11-26，loop-58 轮 R-10——ApprovalNeeded→人批→spawn 投影第一段）
 
-§11.2 余量行「autoLevel=ask 的派单默认挂批准——批准/拉起动作面随真实拉起段落地」的第一段（**批准动作面投影**；spawn 接线仍 deferred）：
+§11.2 余量行「autoLevel=ask 的派单默认挂批准——批准/启动动作面随真实启动段落地」的第一段（**批准动作面投影**；spawn 接线仍 deferred）：
 
-- **审批同步器**（workservice v0.56 `flowbind/approval.go`）：派单受理（v0.50 sink.Dispatch）同拍记一条 **pending 批准投影**（`ApprovalRecord`：ApprovalID=matchingKeyOf——kind=workflow 派单→`ConnectorOps/<scope>/<connector>`、kind=proposal 派单→`Proposal/<scope>/<name>`，apply_log Obj 同键精确匹配零模糊）；autoLevel=ask 数据面随行。
+- **审批同步器**（workservice v0.56 `flowbind/approval.go`）：派单受理（v0.50 sink.Dispatch）同轮记一条 **pending 批准投影**（`ApprovalRecord`：ApprovalID=matchingKeyOf——kind=workflow 派单→`ConnectorOps/<scope>/<connector>`、kind=proposal 派单→`Proposal/<scope>/<name>`，apply_log Obj 同键精确匹配零模糊）；autoLevel=ask 数据面随行。
 - **人批/驳回=Apply 判定（红线 1 机械落点）**：fieldManager=`workflow:approve`（批准）/`workflow:reject`(驳回) 的 ok 行落 apply_log → 同步器按 obj 匹配 → 投影**原地翻转** approved|rejected（judgedBy=subject、judgedAt=ts 随行）；denied/conflict 行不判定；无关溯源串零翻转零发明投影。零新写路径零旁路（判定=apply_log 行集匹配——既有账面）。
-- **读口**：`GET /v1/inbox`（v0.56——console-adoption.md §1.31 收件箱面）载荷 `approvals.records`（pending/approved/rejected 三态词形随行）∧ `watchdog={approvals, pending, approveIdle}`（approveIdle=批准投影无挂起待决——真实词形，零挂起≠停摆不冒充）；派单受理行（dispatches）新增 `approval` 键（state 词随行——拉起投影面第三段，新载荷键=代际判别器）。
-- **诚实投影**：**approved 派单投影 ≠ spawn 已拉起**——spawn 接线（ ApprovalNeeded 事件→人批→会话真实挂载）=agent-session 域 deferred（本面只证明「ask 的『问不问』动作面已接线」）；观测面非账本（持久态=apply_log 审计行+骨架对象+dispatches 受理行）。
+- **读口**：`GET /v1/inbox`（v0.56——console-adoption.md §1.31 收件箱面）载荷 `approvals.records`（pending/approved/rejected 三态形态随行）∧ `watchdog={approvals, pending, approveIdle}`（approveIdle=批准投影无挂起待决——真实形态，零挂起≠停摆不谎称）；派单受理行（dispatches）新增 `approval` 键（state 词随行——启动投影面第三段，新载荷键=代际判别器）。
+- **诚实投影**：**approved 派单投影 ≠ spawn 已启动**——spawn 接线（ ApprovalNeeded 事件→人批→会话真实挂载）=agent-session 域 deferred（本面只证明「ask 的『问不问』动作面已接线」）；观测面非账本（持久态=apply_log 审计行+骨架对象+dispatches 受理行）。
 - **红线**：不 enable workflow、不自动执行代码、不新增自动任务——批准动作面只投影判定事实，真实执行仍 observe（红线 a）。
 
 ### 11.6 自愈注入执行面（2026-11-26，loop-58 轮 R-10——SelfHeal 真实接线，agent-session.md §7 落点）
 
-watchdog 自愈第一动作（注入固定 prompt「继续」）的真实执行面（此前 nil=纯观测装配词形）：
+watchdog 自愈第一动作（注入固定 prompt「继续」）的真实执行面（此前 nil=纯观测装配形态）：
 
-- **桥**（`sessionliveness.SelfHealBridge`：`Bounce(sessionID)/InjectWord()`）——cored 唯一依赖方向零宿主 import；dsh plugin 侧装配（`mountSelfHealBridge`：loopback HTTP listener `POST /selfheal/bounce` → `sessionController.prompt(mode=queue)` 注入「继续」，保留上下文不重启）；cored 装配段经 env `CORE_SYSTEM_SELFHEAL_ADDR` 回填；桥缺席=纯观测词形不变（healed-self 恢复判定照旧）。
-- **注入语义**：注入只对「已判停滞的会话」发固定 prompt（cored watchdog 判定面唯一触发源——桥零自主判定零定时器零队列，不新增任何自动任务/自动执行面）；注入受理=观测续租落行（`BeatSource`，last_action 带 inject 词形）**不触发 SessionHealed**——恢复判据=会话侧真实推进心跳（healed-by-beat 词形，attempts 清零）；注入失败=err 返回照实上报绝不静默（行态保持 suspected-stall，下一拍重试第一动作=重试不是跳步）。
+- **桥**（`sessionliveness.SelfHealBridge`：`Bounce(sessionID)/InjectWord()`）——cored 唯一依赖方向零宿主 import；dsh plugin 侧装配（`mountSelfHealBridge`：loopback HTTP listener `POST /selfheal/bounce` → `sessionController.prompt(mode=queue)` 注入「继续」，保留上下文不重启）；cored 装配段经 env `CORE_SYSTEM_SELFHEAL_ADDR` 回填；桥缺席=纯观测形态不变（healed-self 恢复判定照旧）。
+- **注入语义**：注入只对「已判停滞的会话」发固定 prompt（cored watchdog 判定面唯一触发源——桥零自主判定零定时器零队列，不新增任何自动任务/自动执行面）；注入受理=观测续租落行（`BeatSource`，last_action 带 inject 形态）**不触发 SessionHealed**——恢复判据=会话侧真实推进心跳（healed-by-beat 形态，attempts 清零）；注入失败=err 返回照实上报绝不静默（行态保持 suspected-stall，下一轮重试第一动作=重试不是跳步）。
 - **心跳防伪**：POST /v1/sessions/heartbeat 拒收 `source=watchdog`（判定面自续租禁入——agent-session.md §7 心跳面唯一口径）；会话侧回执（plugin 桥 phase=inject-continue，source=session）照常受理且非续租。
 - **细化验收线**=console-adoption.md §1.30（L58-01…07）。
 
-### 11.7 spawn 接线声明投影（2026-11-26，loop-59 轮 R-10 续段——拉起投影面末段；真实拉起仍 deferred）
+### 11.7 spawn 接线声明投影（2026-11-26，loop-59 轮 R-10 续段——启动投影面末段；真实启动仍 deferred）
 
-§11.5 余量行「approved 派单投影≠spawn 已拉起（spawn 接线=agent-session 域 declared-deferred）」的**声明面段**（§11.2 余量行第三段收口；受红线 a 约束——本段只补「接线声明」词形，零拉起执行器零自动触发）：
+§11.5 余量行「approved 派单投影≠spawn 已启动（spawn 接线=agent-session 域 declared-deferred）」的**声明面段**（§11.2 余量行第三段收口；受红线 a 约束——本段只补「接线声明」形态，零启动执行器零自动触发）：
 
-- **单一真相=approved 批准投影行**（人批=Apply 判定——`workflow:approve` ok/noop 行 apply_log 账本事实；`flowbind.ApprovalSpawnDeclaration` 纯函数零新写面零旁路）：approved 行 → 声明 `{declared: true, wired: false, target: "apply-workflow", approvalId, rv, eventId}`——rv/判定词随判定行（v0.57 起 Sync 翻转随行写 rv=批准 Apply 落库后版本）、eventId 判定行不复制派单载荷（声明面零拉起事实）；pending/rejected 行/批准投影面缺席 → **零值声明 `{declared: false, wired: false}` 键恒在**（诚实缺席词形不冒充已接线）。
-- **读口**：`GET /v1/agents/dispatches` 派单行新增 `spawn` 键（**新载荷键=代际判别器**）；声明与派单行同拍以 `approvalId`=matchingKeyOf 同键关联（approved 派单投影的拉起目标锚随行——拉起输入面（§11.2 nodes+§11.4 提案载荷）已齐，接线声明=最后一词形段）。
-- **诚实投影（红线 a 机械锚）**：`wired` 恒 false=真实拉起接线 deferred——真实拉起=dsh 会话挂载（agent-session.md §3），本面零拉起执行器零定时器零自动触发；`wired=true 而无执行面`=静默缺口，本面禁此词形（接线缺席=缺口可见不静默）。
-- **判定权威=apply_log 行**：进程内投影环（批准投影）重启归零后，`workflow:approve` 判定行在账即可重放声明（apply_log 账本事实投影单点真相——重启后重物化同拍挂 pending、判定行重扫即再现声明）；真实拉起段落地时改写 `wired` 的唯一入口=agent-session 域接线实现轮（本面无写路径）。
+- **单一真相=approved 批准投影行**（人批=Apply 判定——`workflow:approve` ok/noop 行 apply_log 账本事实；`flowbind.ApprovalSpawnDeclaration` 纯函数零新写面零旁路）：approved 行 → 声明 `{declared: true, wired: false, target: "apply-workflow", approvalId, rv, eventId}`——rv/判定词随判定行（v0.57 起 Sync 翻转随行写 rv=批准 Apply 入库后版本）、eventId 判定行不复制派单载荷（声明面零启动事实）；pending/rejected 行/批准投影面缺席 → **零值声明 `{declared: false, wired: false}` 键恒在**（诚实缺席形态不谎称已接线）。
+- **读口**：`GET /v1/agents/dispatches` 派单行新增 `spawn` 键（**新载荷键=代际判别器**）；声明与派单行同轮以 `approvalId`=matchingKeyOf 同键关联（approved 派单投影的启动目标锚随行——启动输入面（§11.2 nodes+§11.4 提案载荷）已齐，接线声明=最后一形态段）。
+- **诚实投影（红线 a 机械锚）**：`wired` 恒 false=真实启动接线 deferred——真实启动=dsh 会话挂载（agent-session.md §3），本面零启动执行器零定时器零自动触发；`wired=true 而无执行面`=静默缺口，本面禁此形态（接线缺席=缺口可见不静默）。
+- **判定权威=apply_log 行**：进程内投影环（批准投影）重启归零后，`workflow:approve` 判定行在账即可重放声明（apply_log 账本事实投影单点真相——重启后重物化同轮挂 pending、判定行重扫即再现声明）；真实启动段落地时改写 `wired` 的唯一入口=agent-session 域接线实现轮（本面无写路径）。
 - **红线**：不 enable workflow、不自动执行代码、不新增自动任务——声明面只投影「已批准的接线意图」，真实执行仍 observe。
 
 ### 11.8 双内置基座（`core-system-developer-loop` + `default-task`）、Scheme 通用解释器、临时 `BugDoc` 可配收尾与 `OpenAIProvider` 模型分级（2026-11-27 用户裁决）
@@ -287,5 +287,5 @@ watchdog 自愈第一动作（注入固定 prompt「继续」）的真实执行�
 | 编辑器表单覆盖不全 | ⚠️ 低 | spec 字段多 | 表单+YAML 双模式（表单覆盖常用字段，全量走 YAML 编辑） |
 | 导入渲染失真 | ⚠️ 中 | 外部编排语义≠声明式相位 | 导入预览=dry-run 展示渲染结果；导入件标 origin=import，首期观察模式（mode: observe）跑一段时间再放开 act |
 | 第三方编辑权限面 | ⚠️ 中 | 谁能改谁系统的 workflow | scope 写权限+权限系统裁剪（P7）；builtin workflow 修改=高敏项 |
-| apply-workflow 自举深度 | ⚠️ 有条件 | 落地 agent 也要能跑 | 它自身跑在 builtin default-task 上；首版只支持"注册现有 connector + 生成 watch 接线"，代码生成走 developer-system 人工确认；**拉起形态首段（§11.2）=派单受理投影先行**——接口面机械可验，会话拉起 deferred |
+| apply-workflow 自举深度 | ⚠️ 有条件 | 落地 agent 也要能跑 | 它自身跑在 builtin default-task 上；首版只支持"注册现有 connector + 生成 watch 接线"，代码生成走 developer-system 人工确认；**启动形态首段（§11.2）=派单受理投影先行**——接口面机械可验，会话启动 deferred |
 | 展示数据双源 | ✅ 低 | — | 全部来自 Scheme+ops DB（console-ui.md 硬性约定） |

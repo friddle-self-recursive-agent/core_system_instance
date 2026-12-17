@@ -62,8 +62,8 @@ Session / Doc / TaskScheme / Event 的**上下文装配与历史检索**统一�
    - 记录每个引用块的真实归因轨迹（`used_effective / queried_irrelevant / missed_in_phase1`）；
    - 执行完毕立即返回响应并发出 `SessionClosed` 事件（零主链路等待）。
 3. **第三段·总结与演化 Session（异步后台段 + 独立审核 Agent 裁决）**：
-   - 由 `SessionClosed` 异步拉起，固定产出三项草案：①对真实阻塞/冲突/不一致提 **Proposal**（先跑 `Relevance ≥ 85` 查重合并）；②**正向归因裁剪**生成/补充 `TagCtxShard` 与会话缓存；③**防同质任务刷分的 Importance / TagRelevance Rerank**（叠加跨任务多样性折扣 $w_{\text{div}} = 1 - \max_{j<i}\text{Relevance}(T_i,T_j)/100$ 与界面人类评论因子 `humanScore`）；
-   - **独立审核 Agent（Judge Agent）闸门**：总结草案不直接 Apply，必须经另一独立审核 Agent 校验归因证据与同质任务相关性通过后才落库。
+   - 由 `SessionClosed` 异步启动，固定产出三项草案：①对真实阻塞/冲突/不一致提 **Proposal**（先跑 `Relevance ≥ 85` 查重合并）；②**正向归因裁剪**生成/补充 `TagCtxShard` 与会话缓存；③**防同质任务刷分的 Importance / TagRelevance Rerank**（叠加跨任务多样性折扣 $w_{\text{div}} = 1 - \max_{j<i}\text{Relevance}(T_i,T_j)/100$ 与界面人类评论因子 `humanScore`）；
+   - **独立审核 Agent（Judge Agent）闸门**：总结草案不直接 Apply，必须经另一独立审核 Agent 校验归因证据与同质任务相关性通过后才入库。
 
 | 工具 | 参数 | 返回 |
 |---|---|---|
@@ -89,7 +89,7 @@ Session / Doc / TaskScheme / Event 的**上下文装配与历史检索**统一�
 | tag 词表漂移 | ⚠️ 低 | 各 agent 自造 tag 失控 | tag 词表随 service 域管理（global 内置+前缀自治，同 capabilities 思路） |
 ## 7. 会话活性与停滞处置（KI-003 落地形态 + 底层 Heartbeat 事件默认隐藏 + Event Scope 门控）
 
-- **底层心跳事件（`Heartbeat`）一等建模与默认隐藏（event.md 规则 18）**：会话推进点（相位推进/工具调用完成/产物落盘任一）除更新 `session_heartbeat` 行外，周期心跳建模为一等事件 `Heartbeat`（`tier: infra`，`visibility: default-hidden`，`defaultLevel: debug`）；`Heartbeat` 与 `ReconcileTick`、`SessionHealed`、`LongTaskRunning` 均属底层 `infra` 事件，**默认不在 Console 事件流、工作台事件片、关注报告（AttentionReport）及第一段侦察「近期相关事件」中展示**（仅当调试视图显式开启 `showInfra=true` 时可见），而异常失活事件（`SessionStalled`、`HeartbeatLost`）属 `tier: attention` + `default-visible`，默认立即上屏；
+- **底层心跳事件（`Heartbeat`）一等建模与默认隐藏（event.md 规则 18）**：会话推进点（相位推进/工具调用完成/产物落盘任一）除更新 `session_heartbeat` 行外，周期心跳建模为一等事件 `Heartbeat`（`tier: infra`，`visibility: default-hidden`，`defaultLevel: debug`）；`Heartbeat` 与 `ReconcileTick`、`SessionHealed`、`LongTaskRunning` 均属底层 `infra` 事件，**默认不在 Console 事件流、工作台事件片、关注报告（AttentionReport）及第一段侦察「近期相关事件」中展示**（仅当调试视图显式开启 `showInfra=true` 时可见），而异常失活事件（`SessionStalled`、`HeartbeatLost`）属 `tier: attention` + `default-visible`，默认立即展示；
 - **Event `scope` 区分与 Agent `eventScopes` 边界校验（event.md 规则 19）**：每条 Event 必带四层 `metadata.scope`（`builtin | global | systems/<s> | systems/<s>/instances/<i>`）；每个 Agent 通过 `spec.eventScopes` 声明可处理的事件 scope 范围（ServiceAgent 缺省锁定本 Service 及所属 Instance，子 Agent $\subseteq$ 父 Agent），派发与消费双侧强制校验 `event.metadata.scope ∈ agent.spec.eventScopes`；
 - **watchdog（`pingheart` 盯着恢复，本层级不考虑高可用）**：本层级明确不设计多副本高可用（Non-HA）或复杂级联租约，统一靠装配层 `Heartbeat`（`pingheart`）定时器（阈值可配，缺省 10m）盯着恢复——超时合成 `SessionStalled`（复用合成死信机制；过阶段门 + dedup，同 session 同窗至多一条）并进入自愈链；
 - **自愈固定顺序**：先注入固定 prompt「继续」（保留上下文，不重启）→ 恢复记 `SessionHealed`；仍无心跳 → 诊断（最后工具调用/日志/等待对象/权限面）→ 权限类产 `ApprovalNeeded` 向上提交；人工类按 bind 用户已配置通道上报（未配置=不 notify 仅页面展示，notification.md 规则 6；外发 dedup 窗口内至多一封）；长任务类产 `LongTaskRunning`（任务名/已运行/阶段/决策点），结束回收；
@@ -102,10 +102,10 @@ Session / Doc / TaskScheme / Event 的**上下文装配与历史检索**统一�
 |---|---|
 | 心跳账面 | ops DB `session_heartbeat` 表（ops-log.md §2 v0.54 行）：session/ts/phase/last_action/task_name/long_task/heal_attempts/healed_at/state/updated_at；upsert 即续租（watchdog 扫描键=updated_at）；进程内计数=观测面（Heartbeats 投影 heartbeats 键） |
 | 心跳注册 | `POST /v1/sessions/heartbeat`（cored-bridge.md §2.3 v0.54；写面门控=--allow-apply 同开关）——会话侧推进点上报 `{sessionId, phase, lastAction, taskName?, longTask?}` |
-| 查询面 | `GET /v1/sessions`（恒开）：`{count, sessions:[{sessionId, state, phase, lastAction, taskName, longTask, healAttempts, heartbeats, involved, lastBeat, healedAt}], watchdog:{enabled, interval, stallThreshold, healRetryLimit}}`——**state 词=suspected-stall 判定态词 SuspectedStall 的 DB 词形**（event.md 规则 14b 判定/事件词分立） |
+| 查询面 | `GET /v1/sessions`（恒开）：`{count, sessions:[{sessionId, state, phase, lastAction, taskName, longTask, healAttempts, heartbeats, involved, lastBeat, healedAt}], watchdog:{enabled, interval, stallThreshold, healRetryLimit}}`——**state 词=suspected-stall 判定态词 SuspectedStall 的 DB 形态**（event.md 规则 14b 判定/事件词分立） |
 | 判定面 | cored 装配层 watchdog（`internal/sessionliveness`，`--session-watch-interval`；0=关断零事件零扫描）——`--stall-threshold` 缺省 10m（event.md 规则 14②）；updated_at < now-threshold=停滞候选；**状态迁移不续租**（watchdog 自身翻转不算心跳，停滞行不逃扫描池）；注册表闸门前置（SessionStalled 未注册=stderr `unregistered` 不启动） |
 | 合成事件 | SessionStalled（error，dedup=`session:<id>`，route=root-agent+notification/*——cc 旁路 bind 通知）/SessionHealed（info，dedup=`session-heal:<id>`）/LongTaskRunning（info，dedup=`longtask:<id>`）/ApprovalNeeded、Escalate（复用既有注册类型）——source 恒 core，与注入同主干零旁路 |
-| 自愈第一动作 | 注入固定 prompt「继续」（装配层 SelfHeal 执行面；dsh 宿主=plugin 侧 sessionController.prompt 软出现面）；注入留痕=行 phase=inject-continue；注入失败继续上报绝不静默（HealAttempts=0 下一拍重试第一动作=重试不是跳步）；心跳重现=恢复记 SessionHealed 且连败计数清零 |
+| 自愈第一动作 | 注入固定 prompt「继续」（装配层 SelfHeal 执行面；dsh 宿主=plugin 侧 sessionController.prompt 软出现面）；注入留痕=行 phase=inject-continue；注入失败继续上报绝不静默（HealAttempts=0 下一轮重试第一动作=重试不是跳步）；心跳重现=恢复记 SessionHealed 且连败计数清零 |
 | 诊断分诊 | 权限类→ApprovalNeeded（向上提交不自行绕过）；人工类→bind 已配置通道（未配置任何通道=不 notify 仅页面展示，零外发）；长任务→LongTaskRunning 显式汇报（有进展心跳=不判停滞；结束回收=恢复出池） |
 | 升级链 | 人工路连续自愈无效达 `--heal-retry-limit`（缺省 2）→ 合成 Escalate + 行态 escalated 停自动处置（不静默重试） |
-| 自愈注入执行面（v0.56 R-10 真实接线——console-adoption.md §1.30 / workflow-runtime.md §11.6） | `SelfHealBridge`（Bounce/InjectWord——cored 唯一依赖方向）+ `Watchdog.SetSelfHealBridge` 装配：dsh plugin `mountSelfHealBridge` loopback listener（`POST /selfheal/bounce`）→ `sessionController.prompt(mode=queue)` 注入固定 prompt「继续」（cored `--self-heal-word` 单点声明同值；注入词不被远端改写）；cored 经 env `CORE_SYSTEM_SELFHEAL_ADDR` 回填——env 未设=纯观测词形不变（healed-self 恢复判定照旧）；注入受理=BeatSource 观测续租落行（last_action 带 inject 词形）**不触发 SessionHealed**（恢复判据=会话侧真实推进心跳 healed-by-beat，attempts 清零）；失败=err 返回照实上报绝不静默（行态保持 suspected-stall，下一拍重试第一动作=重试不是跳步）；**心跳防伪**=POST /v1/sessions/heartbeat 拒收 source=watchdog（判定面自续租禁入——心跳面唯一口径）；红线=注入只对「已判停滞的会话」发固定 prompt（桥零自主判定零定时器零队列），不新增任何自动任务/自动执行面 |
+| 自愈注入执行面（v0.56 R-10 真实接线——console-adoption.md §1.30 / workflow-runtime.md §11.6） | `SelfHealBridge`（Bounce/InjectWord——cored 唯一依赖方向）+ `Watchdog.SetSelfHealBridge` 装配：dsh plugin `mountSelfHealBridge` loopback listener（`POST /selfheal/bounce`）→ `sessionController.prompt(mode=queue)` 注入固定 prompt「继续」（cored `--self-heal-word` 单点声明同值；注入词不被远端改写）；cored 经 env `CORE_SYSTEM_SELFHEAL_ADDR` 回填——env 未设=纯观测形态不变（healed-self 恢复判定照旧）；注入受理=BeatSource 观测续租落行（last_action 带 inject 形态）**不触发 SessionHealed**（恢复判据=会话侧真实推进心跳 healed-by-beat，attempts 清零）；失败=err 返回照实上报绝不静默（行态保持 suspected-stall，下一轮重试第一动作=重试不是跳步）；**心跳防伪**=POST /v1/sessions/heartbeat 拒收 source=watchdog（判定面自续租禁入——心跳面唯一口径）；红线=注入只对「已判停滞的会话」发固定 prompt（桥零自主判定零定时器零队列），不新增任何自动任务/自动执行面 |

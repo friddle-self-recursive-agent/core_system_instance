@@ -9,10 +9,10 @@
 # 「枚举页面 → 逐页判设计符合度 → 汇总不满足项 → 引用修复」。
 #
 # 为什么引用 developer-system 而不是 doc-apply：审计产物是「哪几页不满足、差在哪」，
-# 已经等价于落稿后的修复要点（doc-apply 的活已在本链 triage 节点完成），再进 doc-apply
+# 已经等价于写入后的修复要点（doc-apply 的活已在本链 triage 节点完成），再进 doc-apply
 # 会要求 planItem 上下文（fanout 锚）而缺席——从开发节点切入语义与实际上下文都对得上。
 #
-# 判据来源（设计符合度不是拍脑袋）：
+# 判据来源（设计符合度不是轮脑袋）：
 #   ① 设计文档：WorkflowDesign / ImplDoc / 各 system 的 desc·goal（页面契约段）；
 #   ② 设计图：设计文档内嵌图 / docs/**/design/ 同名屏图（R-DIM-1 配对口径）；
 #   ③ 实拍：chrome-driverless（127.0.0.1:9223）逐屏截图（R-DIM-2 证据口径）；
@@ -56,7 +56,7 @@ spec:
     timer:
       enabled: true
       interval: 24h
-      cron: "0 3 * * *"      # 每天 03:00 一次（低峰；与 devops 巡检 10m 拍正交）
+      cron: "0 3 * * *"      # 每天 03:00 一次（低峰；与 devops 巡检 10m 轮正交）
       resync: 24h
   logSource:
     events: [LoopRequested]
@@ -85,7 +85,7 @@ spec:
     # 交付物=VerifyReport 对象（2026-12-04 用户令：输出契约进 scheme，不再裸 JSON）——
     # 形状由 core/scheme.yaml 的 kind: VerifyReport 校验；模板=VerifyReport/global/builtin-verify-report。
     # 执行面=引擎内置动作 page-audit（nodeExecute builtin）：起 chrome-headless-shell（CDP）→逐路由
-    # 截图+量化指标→规则判定（白屏/溢出/裁切/小字/运行时报错）+VLM 判定（设计符合度）→VerifyReport 落库。
+    # 截图+量化指标→规则判定（白屏/溢出/裁切/小字/运行时报错）+VLM 判定（设计符合度）→VerifyReport 入库。
     # 不再依赖 dsh 会话：这条链自己就能跑完（节点声明 unit=nodeExecute 即由引擎挂起+派发+续行）。
     - {name: audit-pages,     phase: Analyzing,   title: "2. 逐页审计（渲染面→逐屏截图→规则+VLM 对照设计文档/设计图，逐项 ok|fail）", unit: nodeExecute, nodeExecute: page-audit, op: run, outputs: [VerifyReport], params: {baseURL: "http://127.0.0.1:36711/", routes: ["#/", "#/events", "#/task/global/req-page-audit-executor"], waitMs: 2500, maxPages: 12, template: VerifyReport/global/builtin-verify-report}, globalRuleRefs: [rule/rule_ux, systems/builtin/developer-system/verify-design-image.md]}
     - {name: triage,          phase: Planning,    title: "3. 汇总不满足项→修复计划（逐页逐项，带证据与差在哪）", unit: agent, executor: dsh, op: triage-audit, outputs: [WorkflowPlan]}

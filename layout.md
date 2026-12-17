@@ -75,4 +75,4 @@ ownerRefs: [{kind: ServiceDesc, name: developer-system}]
 
 - **默认权威 = SQLite `docs DB`**（`--docs-backend sqlite --docs-db <path>`，root 部署固定 sqlite，不得选 git）；
 - **Git 布局 = 种子导入与定时导出/公开格式**：系统按规则定时从 SQLite 导出工作树（含 `.md.metadatainfo` 侧车）→ commit → push 远程（详见 `runtime/docs-export.md`）；
-- **单文件单 Scheme（R-DOC-8）**：自己保存的 `.yaml` 严禁多 Scheme 合一（仅 `import` 输入包例外，落库必拆为单文件单 Scheme）。
+- **单文件单 Scheme（R-DOC-8）**：自己保存的 `.yaml` 严禁多 Scheme 合一（仅 `import` 输入包例外，入库必拆为单文件单 Scheme）。

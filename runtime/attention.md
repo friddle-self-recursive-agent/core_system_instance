@@ -70,7 +70,7 @@ report:
 
 1. **候选收集（确定性）**：从 ops DB / Status 取事实——run 终态、DriftReport、阈值越线、审批积压、Proposal、连接不可达、ctx stale、会话停滞（KI-003）、执行体未绑定等；每项带对象引用、时间窗、映射表给定的严重度。
 2. **权限裁剪（生成前）**：按查看者可读 scope 过滤候选（审批数也只计可读范围）；报告缓存键含权限指纹，不同角色不共用一份。
-3. **分级守卫**：critical / high 候选强制进 attention（LLM 不得静默降级）；审批与待决提案恒上屏；medium 可被 LLM 判为 clear 或提升；low 默认 clear。
+3. **分级守卫**：critical / high 候选强制进 attention（LLM 不得静默降级）；审批与待决提案恒展示；medium 可被 LLM 判为 clear 或提升；low 默认 clear。
 4. **LLM 叙述**：summary / title / why / clear note；**数字必须命中候选/facts 白名单**（服务端逐条校验，越界即拒绝该条文本并回退模板）；输出严格 JSON，校验 candidateId 存在、evidence 可解析，未知条目丢弃并计入 `dataQuality`。
 5. **排序与预算**：critical → high → medium；同级按影响面与新鲜度；attention 上限默认 7（**只截 medium**，critical / high 全显）并标注「还有 N 条」。
 6. **缓存与失效**：键 = {window, scope, permHash, candidateDigest, generatorVersion}；TTL 默认 5m，stale-while-revalidate（先展示上一份+stale 标记，后台重算）；DocApplied / run 终态 / 审批 / 连接变化 → 候选指纹变 → 后台重算。
@@ -91,7 +91,7 @@ report:
 1. **人话与判断优先**：报告以判断句为主；数字只做服务端注入的事实注脚，不做指标宫格。
 2. **三块固定 + clear 必显**：状态 / 异常 / 提案审批；空块显式「本窗口无」+ 检查范围；无 clear 区=报告不合格（避免「沉默=没问题」）。
 3. **每条必带证据**：≥1 个可点 ref/id；证据由服务端解析，LLM 不得编造；链接失效=条目降级并计入 `dataQuality`。
-4. **候选确定、叙述 LLM 化**：严重度由映射表给定；critical / high 强制上屏、不得被 LLM 静默降级；审批与待决提案恒上屏。
+4. **候选确定、叙述 LLM 化**：严重度由映射表给定；critical / high 强制展示、不得被 LLM 静默降级；审批与待决提案恒展示。
 5. **数字只能来自事实**：`facts` 由服务端聚合注入；LLM 文本中出现的数字必须在候选/facts 白名单内（服务端校验，越界拒绝/改写），不得自造。
 6. **报告≠决策**：报告无 Apply / 批准 / 执行权；一切动作走既有权限与审批链。
 7. **权限裁剪在生成前**：不得先全量生成再前端过滤；缓存键含权限指纹。
@@ -99,7 +99,7 @@ report:
 9. **注意力预算**：attention 上限（默认 7，只截 medium）、生成频率、token 预算可配；critical / high 不截断。
 10. **派生纪律**：不注册 DocType、不入 git、无 revision；删除缓存可重建；生成参数（模型/提示/映射表版本）随报告记录。
 11. **可复现**：同窗口 + 同候选指纹 + 同生成器版本，条目集合与排序稳定（LLM 文本可不同，但不得增删 critical / high）。
-12. **活体收敛口径（对齐 P3 Level-triggered，防待办无限堆积）**：关注报告、待审区与收件箱（`/v1/inbox`）**只投影当前仍未收敛的活体项**——Workflow run 已离开 `AwaitingApproval`（进入 `running`/`converged`/`failed`/`canceled`）、Proposal 已离 `submitted`、草稿已 Apply/弃稿、或 `Escalate` 已被确认归档/对应会话已终结时，**立即退出待处理队列**，仅保留在历史事件/审批审计流中；严禁把只增不减的 append-only 历史事件条数直接显示为「待你处理」。
+12. **实际收敛口径（对齐 P3 Level-triggered，防待办无限堆积）**：关注报告、待审区与收件箱（`/v1/inbox`）**只投影当前仍未收敛的实际项**——Workflow run 已离开 `AwaitingApproval`（进入 `running`/`converged`/`failed`/`canceled`）、Proposal 已离 `submitted`、草稿已 Apply/弃稿、或 `Escalate` 已被确认归档/对应会话已终结时，**立即退出待处理队列**，仅保留在历史事件/审批审计流中；严禁把只增不减的 append-only 历史事件条数直接显示为「待你处理」。
 
 终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](../rule/rule.md)）。
 

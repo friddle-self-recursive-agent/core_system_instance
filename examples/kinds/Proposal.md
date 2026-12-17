@@ -29,6 +29,6 @@ spec:
 
 ```yaml
 # ✗ summary 缺失——必填（批准后随派单载荷交给执行体）
-# ✗ status 写 done——闭合集外词形，checker 拒绝
+# ✗ status 写 done——闭合集外形态，checker 拒绝
 # ✗ docsUpdate=false 且想置 landed——不回写文档不得 landed
 ```

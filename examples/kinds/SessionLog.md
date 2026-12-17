@@ -17,7 +17,7 @@ spec:
   sourcePath: "transcripts/run42/fix.jsonl"
   capturedAt: "2026-12-06T08:00:00Z"
   format: jsonl                           # jsonl|text
-  raw: >-                                 # 原文无损落库——不摘要不加工
+  raw: >-                                 # 原文无损入库——不摘要不加工
     {"role":"user","content":"修复 #277 …"}
     {"role":"assistant","content":"…"}
 status: {}

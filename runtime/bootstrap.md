@@ -48,12 +48,12 @@ core_system 可使用的**内置 operator**——**operator 就是 ConnectorOps*
 ## 3. 冷启动后的接管链
 
 ```
-Igniter → Core(+Scheme) → Workflow引擎 → builtinRoot（第一个被拉起的 Agent）
+Igniter → Core(+Scheme) → Workflow引擎 → builtinRoot（第一个被启动的 Agent）
         → builtinRoot 对账：校验文档库自洽（无野对象、owner 链闭合）
-        → 按 core.desc 拉起其余 Builtin 成员 → 常态运转
+        → 按 core.desc 启动其余 Builtin 成员 → 常态运转
 ```
 
-builtinRoot 的常驻看护：进程级看门狗（Igniter 留下的最小监督进程或 systemd/容器重启策略）负责"Core 死了拉起"；builtinRoot 负责"文档层的一切生死"。看门狗不读文档、不可远程触发——攻击面刻意为零。
+builtinRoot 的常驻看护：进程级看门狗（Igniter 留下的最小监督进程或 systemd/容器重启策略）负责"Core 死了启动"；builtinRoot 负责"文档层的一切生死"。看门狗不读文档、不可远程触发——攻击面刻意为零。
 
 ## 4. 升级与恢复
 
@@ -61,7 +61,7 @@ builtinRoot 的常驻看护：进程级看门狗（Igniter 留下的最小监督
 |---|---|
 | Core 升级 | 新 Core 就绪检查通过 → 切换 → 旧退场；失败自动回退上一代（core.desc 的 git 历史） |
 | 文档库损坏 | git 层恢复（远端/备份，Rule 声明）；Core 重启自检报告差异 |
-| builtinRoot 定义被改坏 | 看门狗持有的定义快照（Igniter 写入时留存）兜底拉起；告警 |
+| builtinRoot 定义被改坏 | 看门狗持有的定义快照（Igniter 写入时留存）兜底启动；告警 |
 | 全灭 | Igniter 重跑（冷启动幂等：检测已有 core/ 则只做校验不覆盖） |
 
 ## 5. 与 P9（最小自举）的对照清单

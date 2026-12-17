@@ -13,7 +13,7 @@
 //   R1 DB 文件不存在/打不开            → unverified（不得当干净）
 //   R2 目标表一个都不存在               → unverified（schema 未见，无法断言干净）
 //   R3 任一目标表含残留行（任一字符串列匹配 `^l[0-9]+-`）→ FAIL，列出残留行（上限 --max-rows）
-//   R4 approval 类表孤儿引用（session_id/task_id 指向不存在的活体行）→ FAIL（best-effort，探不到=skipped 记录在案）
+//   R4 approval 类表孤儿引用（session_id/task_id 指向不存在的实际行）→ FAIL（best-effort，探不到=skipped 记录在案）
 //   R5 目标表读取错误                   → unverified（无法断言 ≠ 干净）
 // 退出码：0=pass  1=fail  2=unverified  3=用法/IO 错误
 //
@@ -203,7 +203,7 @@ function auditOrphans(drv, table, cols, maxRows) {
   for (const fkCol of cols.filter((c) => FK_COL_RE.test(c))) {
     const live = pickLiveTable(drv, fkCol);
     if (!live) {
-      results.push({ table, fkCol, status: 'skipped', reason: '未找到活体对照表（best-effort 跳过，记录在案）', orphans: [] });
+      results.push({ table, fkCol, status: 'skipped', reason: '未找到实际对照表（best-effort 跳过，记录在案）', orphans: [] });
       continue;
     }
     const liveIds = new Set(drv.query(`SELECT ${qident(live.idCol)} AS v FROM ${qident(live.table)}`).map((r) => String(r.v)));
@@ -328,7 +328,7 @@ function emit(result, opts, jsonl) {
         for (const s of c.samples) process.stdout.write(`      rowid=${s.rowid} ${s.column}=${JSON.stringify(s.value)}\n`);
       } else if (c.status === 'skipped') process.stdout.write(`  - ${c.table}.${c.fkCol}: 孤儿检查跳过（${c.reason}）\n`);
       else if (c.status === 'orphan') {
-        process.stdout.write(`  ✗ ${c.table}.${c.fkCol}: ${c.orphanCount} 孤儿引用（活体=${c.live}）\n`);
+        process.stdout.write(`  ✗ ${c.table}.${c.fkCol}: ${c.orphanCount} 孤儿引用（实际=${c.live}）\n`);
         for (const s of c.orphans) process.stdout.write(`      rowid=${s.rowid} ${c.fkCol}=${JSON.stringify(String(s[c.fkCol]))} 缺于 ${s.missing_in}\n`);
       } else process.stdout.write(`  ? ${c.table}: 读取失败 ${c.error ?? ''}\n`);
     }
@@ -353,7 +353,7 @@ function selfTest() {
     const drv = openDriver(db);
     drv.exec('CREATE TABLE session_heartbeat (id TEXT, agent TEXT, last_beat INTEGER)');
     drv.exec('CREATE TABLE approvals (id TEXT, session_id TEXT, status TEXT, created_at TEXT)');
-    drv.exec('CREATE TABLE sessions (id TEXT, label TEXT)'); // 活体对照表
+    drv.exec('CREATE TABLE sessions (id TEXT, label TEXT)'); // 实际对照表
     const insert = (sql) => drv.exec(sql);
     // 脏库：l 前缀残留 + 非前缀孤儿
     insert("INSERT INTO session_heartbeat VALUES ('l57-probe', 'probe-agent', 1)");

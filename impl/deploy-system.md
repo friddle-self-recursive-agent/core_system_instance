@@ -21,10 +21,10 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-deploy-system}]
 | 纳管登记 + finalizer 注入 | goal A4 | W `internal/workservice/workservice.go:49` 以 tools 成对 cleanup op **代替**系统级 Finalizer；postInstall 自动登记零命中 | 🟡 | 概念口径对齐 how 表 / guarantees；自动登记为后续接线项，不谎报 |
 | connectors=[dsh,gitfs] 本机执行 | system.yaml:13 | W `connectors/dsh/dsh.go`、`connectors/gitfs/gitfs.go` 均注册且有单测 | 🟢 | 无需改动 |
 | install-workflow watch [InstallRequested,TemplateFound] | system.yaml:15 | 事件类型与 workflow 引擎在位；`install-workflow` 对象在 I/W 零命中 | 🔴 | 仅声明面；本波不建 workflow 对象（引擎侧范围） |
-| deploy/restart 作业定义在 ServiceDesc，节点只声明 service+op | I `examples/deploy-system/system.yaml:18-26` | W `cmd/cored/service_bridge.go:209` `serviceJobLookup` + `internal/workflow/serviceexec.go` 拉起投影 | 🟢 | 无需改动（注：I 样例 YAML 块标量写在流映射内，解析会失败——见 §9 交接） |
-| 健康探针：部署/重启后独立复核 | impl §5/§6；I 样例 job 第 4 步 | W 原有 `connectors/http` 只有通用 `probe`；`healthprobe` 词形 W/I 零命中 | 🔴→🟢 | 新增 W `connectors/deployhealth`（§7）+ D `deploy-design.md` 声明 |
+| deploy/restart 作业定义在 ServiceDesc，节点只声明 service+op | I `examples/deploy-system/system.yaml:18-26` | W `cmd/cored/service_bridge.go:209` `serviceJobLookup` + `internal/workflow/serviceexec.go` 启动投影 | 🟢 | 无需改动（注：I 样例 YAML 块标量写在流映射内，解析会失败——见 §9 交接） |
+| 健康探针：部署/重启后独立复核 | impl §5/§6；I 样例 job 第 4 步 | W 原有 `connectors/http` 只有通用 `probe`；`healthprobe` 形态 W/I 零命中 | 🔴→🟢 | 新增 W `connectors/deployhealth`（§7）+ D `deploy-design.md` 声明 |
 | 版本可见：部署结论带回读版本 | 自更新声明面（sister-repo-sync #41） | W `deploy/selfupdate_core.sh` 读 commit（G4 独占）；无 deploy op 的版本回读 | 🔴→🟢 | 新增 `version` op（§7）+ `web_deploy_status.js` 读面（§9） |
-| fork-bind 询问（issue#98 同族） | goal A1 的询问族；runtime/install-service.md §模板 fork | W/I `fork-bind` 词形零命中；仅 `fork` 作"模板生态/dsh 兜底"出现 | 🔴 | 契约与同族判定记 §8；专属接线交审批/workflow 侧 |
+| fork-bind 询问（issue#98 同族） | goal A1 的询问族；runtime/install-service.md §模板 fork | W/I `fork-bind` 形态零命中；仅 `fork` 作"模板生态/dsh 兜底"出现 | 🔴 | 契约与同族判定记 §8；专属接线交审批/workflow 侧 |
 | 部署 channel 声明 | impl §5（原为散文表格） | 原无机读声明；DeployDesign docType 已在 scheme 注册但零实例 | 🔴→🟢 | 新增 D `deploy-design.md`（envs/rollout 两节）+ system.yaml docs 引用 |
 
 ## how
@@ -77,7 +77,7 @@ builtin 本体只有本地启动。多渠道是 workflow 节点绑定变体的�
 | op | 声明面 | 执行面（W） | 结果形状 | 失败口径 |
 |---|---|---|---|---|
 | `healthprobe` | `ConnectorOps.spec.config.probes[]`：`{name, argv, expect?, contains?}`；可选 `channel` 标签 | `connectors/deployhealth`（`deploy-healthprobe` 类型，注册为 builtin OpsConnector） | `{ok, channel, checks:[{name, argv, ok, observed, error}]}` | 任一 check 不符/命令失败 → `ok:false` 且带观测值；部署结论 `[decision:blocked]` |
-| `version` | `ConnectorOps.spec.config.versionArgv` | 同上 | `{ok, channel, version}` | 未声明 → 显式错误；绝不猜测版本、不以空串冒充一致 |
+| `version` | `ConnectorOps.spec.config.versionArgv` | 同上 | `{ok, channel, version}` | 未声明 → 显式错误；绝不猜测版本、不以空串谎称一致 |
 
 共同安全口径：argv 精确命令直 exec、**不经 shell**；目标只能来自静态 config，调用方 `params` 带键即拒
 （防探针面退化成任意命令代理）；输出 64KiB 上限 + 超时；op 只读故无 undo 声明。
@@ -124,42 +124,42 @@ R1.4 安装流程「TemplateFound → 询问 → 安装」与 issue#98 的 fork-
 - I `examples/deploy-system/system.yaml` 的 `spec.ops[].job` 把块标量写进**流映射**
   （`{op: deploy, ..., job: |- ...}`）：第二文档经 yaml.v3 解码报
   `found character that cannot start any token`；而 W `serviceJobLookup` 用 `yaml.Unmarshal`
-  只读第一文档（frontmatter），实测 `ops=0` → 返回 ok=false，会话退化通用词形。
+  只读第一文档（frontmatter），实测 `ops=0` → 返回 ok=false，会话退化通用形态。
   该文件不在本 scope，建议部署侧改块映射写法（`op: deploy` / `job: |-` 分行）。
 - 该文件 `spec.ops` 只声明 `deploy`/`restart`，尚未列 `healthprobe`/`version`；本轮在 D builtin 侧
   已声明，实例侧补列属 I 实例仓交接项。
 - install-workflow 对象、postInstall 自动登记、TemplateFound/fork-bind 专属审批接线、真实 systemctl
-  执行与活体重启均**未做**（本 agent 不执行 restart；同 cgroup 重启会杀死会话）。
+  执行与实际重启均**未做**（本 agent 不执行 restart；同 cgroup 重启会杀死会话）。
 
 ## 10. fork/rebind 契约（issue#98，2026-11-29 批次7 追加）
 
-本节为 2026-11-29 批次7 **追加节**，不动 §0–§9 既有正文；权威词形=D `systems/builtin/deploy-system/forkbind_contract.md`
+本节为 2026-11-29 批次7 **追加节**，不动 §0–§9 既有正文；权威形态=D `systems/builtin/deploy-system/forkbind_contract.md`
 （docType=ForkBindContract），本节记实现侧怎么对上、以及本仓新增的声明文件。
 
 ### 10.1 契约要点（与 §8 的关系）
 
 §8 只记了「同族判定」（ask-fork 与 R1.4 TemplateFound→询问 是同一道 ApprovalNeeded 闸）；本节把专属
-词形落齐：
+形态落齐：
 
 - 询问四元组 `{template, sourceCommit, forkRepo, rebindTarget}`：sourceCommit 缺失=显式缺口不发询问；
   答复二值 `fork` / `keep-builtin`，未答复/拒绝默认 keep-builtin（不阻塞安装结果）。
-- fork（F1，GitHub 外部副作用，经 connectops-gh，op 词形 `fork-repo`）与 rebind（F3，ServiceDesc
+- fork（F1，GitHub 外部副作用，经 connectops-gh，op 形态 `fork-repo`）与 rebind（F3，ServiceDesc
   `origin` 反向 Apply 过审批闸）是两个动作两道边界，独立留痕独立回退；F2 挂载走既有 gitfs，
   F4 对新源跑既有 healthprobe/version（§7 op 契约原样复用）。
-- 台账行字段：who/when/template/sourceCommit/forkRepo/rebindTarget/rebindRun/status/pageImport；
+- 登记表行字段：who/when/template/sourceCommit/forkRepo/rebindTarget/rebindRun/status/pageImport；
   status ∈ asked | fork-ok | fork-failed | keep-builtin | rebind-rejected。
 
 ### 10.2 本轮新落声明文件（本仓，均未 commit）
 
 | 文件 | 内容 | 性质 |
 |---|---|---|
-| `examples/workflows/forkbind-install.yaml` | install-workflow 的 fork/rebind 分支声明：TemplateFound/InstallRequested 入口 → ask-fork（unit=gate）→ F1–F4 链 / keep-builtin 直收束；approval-gate 复用既有词形（core-system-developer-loop.yaml:94 同名闸），零新审批机制 | 声明面目标词形（同 §0「install-workflow 对象未建」口径，未接线） |
-| D `systems/builtin/deploy-system/forkbind_contract.md` | ForkBindContract：询问词形、F1–F4 契约、页面导入 default-on 开关（§4）、stand-deploy-service 切换判据（§5）、台账字段与回退口径（§6） | 契约权威（D 侧） |
+| `examples/workflows/forkbind-install.yaml` | install-workflow 的 fork/rebind 分支声明：TemplateFound/InstallRequested 入口 → ask-fork（unit=gate）→ F1–F4 链 / keep-builtin 直收束；approval-gate 复用既有形态（core-system-developer-loop.yaml:94 同名闸），零新审批机制 | 声明面目标形态（同 §0「install-workflow 对象未建」口径，未接线） |
+| D `systems/builtin/deploy-system/forkbind_contract.md` | ForkBindContract：询问形态、F1–F4 契约、页面导入 default-on 开关（§4）、stand-deploy-service 切换判据（§5）、登记表字段与回退口径（§6） | 契约权威（D 侧） |
 
 ### 10.3 接线缺口（交主 agent，不谎报）
 
 - W connectors 无 `fork-repo` op：connectops-gh 侧需扩 op（凭据面仍走 opsauth，任何凭据值不入本仓）。
-- `origin`（mode/repo/commit/rebindTarget/rebindRun）是 ServiceDesc **目标词形**：D/core/scheme.yaml
+- `origin`（mode/repo/commit/rebindTarget/rebindRun）是 ServiceDesc **目标形态**：D/core/scheme.yaml
   全局禁改，准入校验与 H5 闸适配交主 agent。
 - 页面导入 default-on（forkbind_contract §4）依赖 postInstall 自动登记（§0 🟡 项）先行落地。
 - stand-deploy-service 模板目录未建：§5 切换判据先于模板存在，属未来切换点。
@@ -168,5 +168,5 @@ R1.4 安装流程「TemplateFound → 询问 → 安装」与 issue#98 的 fork-
 
 - F4 复用 §7 healthprobe/version：单测锚 `connectors/deployhealth/deployhealth_test.go` 不变。
 - 询问闸同族判定复核锚仍是 §0 审计表 fork-bind 行；接线后按 forkbind_contract §8 表逐行升档。
-- forkbind-install.yaml 的 phases/transitions 词形与 §0「install-workflow watch [InstallRequested,
+- forkbind-install.yaml 的 phases/transitions 形态与 §0「install-workflow watch [InstallRequested,
   TemplateFound]」审计行同源；engine 侧 trigger_resolve_test.go:189-190 已证两事件可路由 workflow。

@@ -44,6 +44,6 @@ status:
 
 ```yaml
 # ✗ connector.llmPrompt 缺失——必填（!string），准入拒绝
-# ✗ download 写成裸 URL——词形限 image://|git://|pkg://
+# ✗ download 写成裸 URL——形态限 image://|git://|pkg://
 # ✗ rollback.description 缺省——四类回滚方式必须带文档描述
 ```

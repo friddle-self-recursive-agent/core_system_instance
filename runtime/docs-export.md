@@ -1,7 +1,7 @@
 # Runtime — 文档库导出（sqlite → git 工作树 → push 远程；2026-11-28 起挂 release 节点）
 
 > 概念依据：core_design R-DOC-7（`rule/rule_doc.md`）：默认 sqlite 权威，git=导出/公开（output/public）。
-> **2026-11-28 用户裁决「git提交这个不是功能。删掉功能。做成workflow的一个节点。即gh-release包括git push/release[scheme调用]」**：本文从「常驻定时导出器」修订为「release 域 op 执行机制」——旧 Run 定时拍 / `docs_export_config` 表 / `GET/PUT /v1/docs-export/config` / 控制台导出配置面板**全部退役**；导出=connectops-docs 连接器的 op（git-push / release-publish），workflow 的 gh-release 节点执行时拍一发一。
+> **2026-11-28 用户裁决「git提交这个不是功能。删掉功能。做成workflow的一个节点。即gh-release包括git push/release[scheme调用]」**：本文从「常驻定时导出器」修订为「release 域 op 执行机制」——旧 Run 定时轮 / `docs_export_config` 表 / `GET/PUT /v1/docs-export/config` / 控制台导出配置面板**全部退役**；导出=connectops-docs 连接器的 op（git-push / release-publish），workflow 的 gh-release 节点执行时拍一发一。
 
 ## 1. 定位
 
@@ -24,7 +24,7 @@ sqlite docs DB（权威）
 | 并发 | Exporter 互斥锁串行化；导出只读不阻塞写 |
 | 手动 | 调试面 `POST /v1/connectops/connectops-docs/git-push`（同源 op） |
 | 失败 | op 显式失败（run history `connectops-error` + Note 原文）；不回滚 DB、不改写面 |
-| release-publish | 复合发布 op=①git-push ②委托 connectops-gh release-create（params 原样透传；`params.tag` 未声明=release 跳过显式注记不冒充） |
+| release-publish | 复合发布 op=①git-push ②委托 connectops-gh release-create（params 原样透传；`params.tag` 未声明=release 跳过显式注记不谎称） |
 
 ## 3. 导出布局与过滤
 
@@ -51,7 +51,7 @@ sqlite docs DB（权威）
 ## 5. 与写路径/历史的关系
 
 - 写路径：cored → sqlite（唯一权威）；导出器只读，不参与 Apply/权限/事件链。
-- 历史：git 历史=周期快照（粗粒度）；逐次正文历史=`doc_history` 待补（R-DOC-7 规则 4）；`GET /v1/rev-content` 在 sqlite 后端 503 诚实降级，导出快照不得冒充逐次历史。
+- 历史：git 历史=周期快照（粗粒度）；逐次正文历史=`doc_history` 待补（R-DOC-7 规则 4）；`GET /v1/rev-content` 在 sqlite 后端 503 诚实降级，导出快照不得谎称逐次历史。
 - 导入：`cored --docs <导出根>` 仅空库一次性种子导入（保留 rv）；导出根不是运行时权威。
 
 ## 6. 判据（机读）
@@ -72,6 +72,6 @@ sqlite docs DB（权威）
 | 推送冲突 | ⚠️中 | 远端有人/其他任务推进 | fetch 后人工/重试；no force-push；导出为快照语义 |
 | 大仓导出耗时 | ⚠️低 | 全量写盘/提交 | 水位无变化跳过；只写变更文件；必要时增量 |
 | 导出失败被误当写失败 | ⚠️低 | 运维误判 | 导出独立任务/独立日志；写路径与导出解耦 |
-| 快照冒充逐次历史 | ⚠️中 | 用户把 git log 当逐次账本 | 文档/UI 明确标注；doc_history 下一段 |
+| 快照谎称逐次历史 | ⚠️中 | 用户把 git log 当逐次账本 | 文档/UI 明确标注；doc_history 下一段 |
 
 **结论：可行。导出是只读派生任务，不改变写路径与权限模型；git 回到 output/public 本位。**

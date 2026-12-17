@@ -18,7 +18,7 @@
 | R-PUB-1 | 公开仓不暴露 IP/内网域名/部署路径/凭据名/个人选型 | [core_system_instance:tools/docs-lint/personal-info.sh](core_system_instance:tools/docs-lint/personal-info.sh) |
 | R-DOC-6 | 每篇 tracked md 同目录 metadatainfo 侧车 | [core_system_instance:tools/docs-lint/metadatainfo.sh](core_system_instance:tools/docs-lint/metadatainfo.sh) |
 
-**回潮即红**：lint 不是一次性清扫——每类约束的锚词形（超限文件名、skip 用例名、gofmt diff 等）常态接入 `npm test` / `go test` 前置：任何一轮把违例带回，测试即红，零人记成本。
+**回潮即红**：lint 不是一次性清扫——每类约束的锚形态（超限文件名、skip 用例名、gofmt diff 等）常态接入 `npm test` / `go test` 前置：任何一轮把违例带回，测试即红，零人记成本。
 
 ## 2. 高性能建议（读侧）
 
@@ -41,14 +41,14 @@
 | JSON Patch | fast-json-patch |
 | WebSocket（后端） | coder/websocket |
 
-**自写解析器（正则拆 YAML、自写 markdown 渲染等）一律迁移到库**。迁移红线=**行为零变化 + XSS 白名单不放松**（渲染输出过滤词形保持同一集）。
+**自写解析器（正则拆 YAML、自写 markdown 渲染等）一律迁移到库**。迁移红线=**行为零变化 + XSS 白名单不放松**（渲染输出过滤形态保持同一集）。
 
 ## 4. RuntimeStore 可插拔持久化
 
 - **运行态投影落 SQLite**：trigger/run/delivery/wake/dispatch/intake 会话等运行态投影默认落 SQLite（ops DB 同库或独立 runtime DB 均可；建议独立 **`rt_*` 表族前缀**）。
 - **存储接口化**：Store interface + 驱动注册表，未来可插 Postgres/MySQL/Redis/内存测试假体——上层语义不变。
 - **重启恢复语义**：启动时全量装载（rt_* 表→内存投影），恢复后投影与重启前一致；装载失败=启动拒绝（投影宁拒不降级）。
-- **与「观测面非账本」口径兼容**：账本=event_log/apply_log 不动（审计权威）；rt_*=活体投影、可重建，不承担账本职责——重启恢复是投影重建，不是账本重放。
+- **与「观测面非账本」口径兼容**：账本=event_log/apply_log 不动（审计权威）；rt_*=实际投影、可重建，不承担账本职责——重启恢复是投影重建，不是账本重放。
 
 运行时侧落地形态（rt_* schema 草案/装配旗标/验收收紧）见 core_system_instance runtime/perf-lint-baseline.md。
 

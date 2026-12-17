@@ -4,7 +4,7 @@
 
 ## 1. 注册面（Scheme `aspect: docs`）
 
-- 单文件单 Scheme（R-DOC-8）：`core/schemes/scheme_docs.yaml` 一类一个注册项，导入多 Scheme 聚合文件落库时必拆单文件。
+- 单文件单 Scheme（R-DOC-8）：`core/schemes/scheme_docs.yaml` 一类一个注册项，导入多 Scheme 聚合文件入库时必拆单文件。
 - DocType 注册项增字段（core_design concepts/doctype.md §3）：
   - `category`: `declared | runtime | audit`（固定，改=新版本走 Builtin 级准入）；
   - `exportDefault`: D 类 true、R/A 类 false（release 导出节点只取 true）；
@@ -16,7 +16,7 @@
 | 层 | 表族 | 职责 |
 |---|---|---|
 | 权威 | `docs` | D 类内容 + `resourceVersion` 乐观锁；单写者 |
-| 运行态 | `rt_*` | R 类活体投影（state=active/terminal/archived、expiresAt），重启全量装载重建，与 perf-lint-baseline §2 一致 |
+| 运行态 | `rt_*` | R 类实际投影（state=active/terminal/archived、expiresAt），重启全量装载重建，与 perf-lint-baseline §2 一致 |
 | 冷层 | `cold_*`（独立 sqlite） | R/A 终态项搬移，留 `ref/hash/digest/archivedAt/blobPointer`；与 docs 主线一致性域隔离（event.md 规则 21③ 方向性约束） |
 | 索引 | `DocIndex` | 派生可重建；冷项只留摘要 + `ref+hash`，不进热 `CtxCache` |
 | 账本 | `event_log` / `apply_log` / `cleanup_log` / 属性回整账 | 只增不删；A 类到期只冷存，查询面照常可见 |
@@ -35,7 +35,7 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 - keyset 游标不透明，内部 `(sortKey, lastRv, scopePath, temperature)`；**禁用 OFFSET**。
 - 一次对账/导出固定 `highWaterRv`，分页全程快照不漂移（P3）。
 - 列表投影 SELECT 不取 `content` 列（perf-lint-baseline §1.2 ③已有口径）；正文 `Get(ref)`，冷层 `Expand(ref)`。
-- 端点词形先占位、实现随行补记（perf-lint-baseline §2.4 范式）：读面扩展为 `GET /v1/docs` 的游标参数与 `GET /v1/docs/{ref}/expand`；未接线=显式 501/unbound，不静默降级为全量读。
+- 端点形态先占位、实现随行补记（perf-lint-baseline §2.4 范式）：读面扩展为 `GET /v1/docs` 的游标参数与 `GET /v1/docs/{ref}/expand`；未接线=显式 501/unbound，不静默降级为全量读。
 
 ## 4. 维护面（workflow 节点，非内核 if-else）
 

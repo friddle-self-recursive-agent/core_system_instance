@@ -26,6 +26,6 @@ status:                     # 由控制器/workflow 回写
 ## 反例
 
 ```yaml
-# ✗ 在 instance 里手写 status.phase=Done——闭合枚举外词形，scheme 闸拒绝
+# ✗ 在 instance 里手写 status.phase=Done——闭合枚举外形态，scheme 闸拒绝
 # ✗ 实例目录脱离 systems/<s>/instances/<name>/——目录即对象，级联失效（A51）
 ```

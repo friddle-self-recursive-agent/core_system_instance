@@ -10,7 +10,7 @@
 | 状态 | StateModel 文档（闭合集+迁移表） | 对象 Status/conditions（workflow-engine fieldManager 回写） | 状态投影刷新；异常迁移发**系统级/报警事件** |
 | 财务 | Finance 文档（科目+额度+闸门线） | **逐笔分录/流水=业务系统自有代码与 ACID 账本库承接（严禁用控制面带 dedup 的 Event Bus 当账本）**；现状数字=从业务账本推导投影至 `MetricsInfo` 查询声明（**禁止存储手填现状**） | 逐笔对账由业务代码内部循环执行；控制面只收**额度越限报警事件（`MetricThreshold`/`ApprovalNeeded`）与对账失败事件（携 `DriftReport`）** |
 | 业务 | WorkflowDesign + Workflow 对象（节点绑定） | 业务高频流走业务代码内部事件；控制面管跨阶段 Workflow 与 Agent run/session 审计 | 流程绑定一致性随全量对账 |
-| 监控 | Metrics（indicators+thresholds） | MetricThreshold **报警事件**（装配层阈值桥） | 巡检（ReconcileTick 同拍） |
+| 监控 | Metrics（indicators+thresholds） | MetricThreshold **报警事件**（装配层阈值桥） | 巡检（ReconcileTick 同轮） |
 | 事务 | WorkService.tools（idempotent/undo/cleanup） | Connector 驱动执行留痕 | undo 契约核查进投产检查 |
 
 ## 2. 投产检查（R-BIZ lint 型判据）
@@ -28,11 +28,11 @@ checker 落点待定（core_design lint/ 或实例侧，见 open-questions.md#bu
 
 - **独立项目与独立 `cored`**：最外层 `core_system` 的 `cored`（`core_agent`）只挂载根项目的单个 `docs DB`；业务实例（首个=`业务系统实例仓`）在 `业务侧 agent` 上运行**自己独立的 `cored` 实例**，挂载 `业务实例` 自己的 SQLite `docs DB`（单 `cored` 单 `docs DB` 契约不变）。
 - 实例以**引用继承**本层规则：实例仓只放特化物（对象清单/科目树/指标口径/节点绑定），零控制面机制重造。
-- 实例设计仓=私域 SCM 私有仓（`业务侧-*` 前缀，R-PUB 占位：`<私域 SCM>`；实址在部署侧决策台账）；运行面=业务侧独立 agent + 独立 `cored` 部署，与 core agent **物理分离**。
+- 实例设计仓=私域 SCM 私有仓（`业务侧-*` 前缀，R-PUB 占位：`<私域 SCM>`；实址在部署侧决策登记表）；运行面=业务侧独立 agent + 独立 `cored` 部署，与 core agent **物理分离**。
 - 实例投产顺序建议：状态域（对象入册）→ 流域（内部账本流 vs 控制面事件流声明）→ 监控（指标+阈值）→ 财务（科目+闸门+对账失败上报循环）——先有观测再有钱闸，避免盲区上线（R-BIZ-5 先于 R-BIZ-3 生效）。
 
 ## 4. 与既有 runtime 的关系
 
-- 对账监督循环复用 `runtime/workflow-runtime.md` 的推进拍与刹车语义（brakes 对结算监督循环同样生效：cooldown/maxMutations 不可关闭）。
+- 对账监督循环复用 `runtime/workflow-runtime.md` 的推进轮与刹车语义（brakes 对结算监督循环同样生效：cooldown/maxMutations 不可关闭）。
 - 控制面事件归档复用 `runtime/ops-log.md`（仅存系统级/报警/对账失败三类控制面事件；业务逐笔账本在业务自有 DB 中独立持久化与对账）。
 - 状态回写复用 `runtime/execution-model.md` 的 P2 fieldManager 纪律（人不得手写 Status）。

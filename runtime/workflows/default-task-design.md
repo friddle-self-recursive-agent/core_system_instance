@@ -16,12 +16,12 @@ default-task 是引擎的**内置默认任务 workflow**：任何进入引擎的
 ## 2. 背景
 
 - **定位**：engine 内置面（metadata.tags: workflow/kind + engine/surface，importance 60），不做特定领域假设——不像 gh-issue-trigger（Issue 闭环）或 daily-page-audit（页面审计）那样绑定触发源与产物形状。
-- **审批兜底**：自带 mode=agent 自审批（autoCriteria「任务验收条件满足且单测全绿时自动放行」、maxRiskLevel=low），使单条任务链无需外挂审批闸即可独立收敛。
-- **执行面**：services.involved=[self-recursive-core]（引擎自身递归面），mode=act；connector: connector-ops/default-task。所有相位 unit=agent/connectops，executor=inner 由引擎内置 agent 真执行。
+- **审批兜底**：自带 mode=agent 自动审批（autoCriteria「任务验收条件满足且单测全绿时自动放行」、maxRiskLevel=low），使单条任务链无需外挂审批闸即可独立收敛。
+- **执行面**：services.involved=[self-recursive-core]（引擎自身递归面），mode=act；connector: connector-ops/default-task。所有相位 unit=agent/connectops，executor=inner 由引擎内置 agent 实际执行。
 
 ## 3. 大致流程
 
-单链直线，无扇出、无子链（7 相位）：
+单链直线，无派发、无子流程（7 相位）：
 
 ```
 Idle(task-idle 待命) → Analyzing(task-analyze) → Planning(task-plan)
@@ -56,8 +56,8 @@ Idle(task-idle 待命) → Analyzing(task-analyze) → Planning(task-plan)
 
 **已知坑**
 - timer 默认关：若指望它定时兜底扫描未完任务，需显式置 enabled。
-- Verifying 用的是 connectops-code-audit 机器审核，不含活体探针/设计图像认证——需要完整验收证据链的任务应走 builtin-devops-core 引用链，而非本链。
-- 任务驱动型单链，没有 fanout/join 语义；批量并行需求应在上游扇出多个任务，而不是改本声明。
+- Verifying 用的是 connectops-code-audit 机器审核，不含实际探针/设计图像认证——需要完整验收证据链的任务应走 builtin-devops-core 引用链，而非本链。
+- 任务驱动型单链，没有 fanout/join 语义；批量并行需求应在上游派发多个任务，而不是改本声明。
 
 
 ## 5. v2 重设计（2026-12-10 用户令）：chat 直达通道——临时任务免审批
@@ -65,7 +65,7 @@ Idle(task-idle 待命) → Analyzing(task-analyze) → Planning(task-plan)
 > 用户原话归纳：「default-task 就是 chat 简单对话后直接执行任务。这种没有文档可以处理，属于临时性任务，按这个设计重新设计 workflow，至少审批是避免了。」
 
 ### 5.1 触发面扩展：chat M2 直达
-- chat 模式 M2（task，#443 ChatMode）判定的任务经 `workflows.onTask` 挂钩直触本链——事件词形新增 `ChatTaskSubmitted`（session 锚 + routeRecord 携带：type/tags/system/标题，见 #443 ⑬ 路由 scheme）；TaskStateChanged / ProposalApproved 既有触发保留。
+- chat 模式 M2（task，#443 ChatMode）判定的任务经 `workflows.onTask` 挂钩直触本链——事件形态新增 `ChatTaskSubmitted`（session 锚 + routeRecord 携带：type/tags/system/标题，见 #443 ⑬ 路由 scheme）；TaskStateChanged / ProposalApproved 既有触发保留。
 - **临时任务语义**：无设计文档可处理、单会话生命周期内交付——不进 builtin-devops-core 引用链，不要求文档前置。
 
 ### 5.2 免审批：AwaitingApproval 相位退役（chat 直达路径）
@@ -73,7 +73,7 @@ Idle(task-idle 待命) → Analyzing(task-analyze) → Planning(task-plan)
 - 免审的安全性兜底（不靠审批靠闸）：
   - brakes 照常（cooldown/maxMutationsTick）——超限 defer 不硬顶；
   - 写面（Apply/触发/审批动作）仍走各自既有闸（审批闸是写面属性，不是 run 相位属性）——免审免的是「人工放行 run」，不免写面纪律；
-  - maxRiskLevel 仍声明 low；超险操作（生产数据删除/高敏权限）在工具面被拒，词形显式。
+  - maxRiskLevel 仍声明 low；超险操作（生产数据删除/高敏权限）在工具面被拒，形态显式。
 - 既有 `AwaitingApproval` 路径保留给**非 chat 入口**（TaskStateChanged 老触发）——两相位序列并存，按触发源选择：ChatTaskSubmitted→chat-direct，其余→经典链。废弃时机：chat 直达稳定后用户裁定。
 
 ### 5.3 与经典文档更新链的关系（见 6）
@@ -91,11 +91,11 @@ chat M3 会话改文档（doc-edits → Draft → 审批 → DocApplied Apply）
   → 需要跟进 → 内联引用 builtin-devops-core（既有核心链，不改）
   → 不需要 → 归档注记（判断依据留痕）
 ```
-- 触发词形：DocApplied（已有）+ CodeDiffReport 对象（报告=文档↔代码影响面 diff 结论 + 建议 action 清单）。
-- 「自动判断」= unit=agent 节点（modelTier=high），输入=文档 diff + 关联代码索引（contextidx）；结论两值：needs-code-update / no-code-impact，均落账可查。
+- 触发形态：DocApplied（已有）+ CodeDiffReport 对象（报告=文档↔代码影响面 diff 结论 + 建议 action 清单）。
+- 「自动判断」= unit=agent 节点（modelTier=high），输入=文档 diff + 关联代码索引（contextidx）；结论两值：needs-code-update / no-code-impact，均入库可查。
 
 ### 6.2 chat 编辑界面设计要点（M3）
 - 会话内改文档默认走**渲染视图**（R-UX-4）：所见=渲染成品，「编辑」显式切换源文/字段卡双态；
 - Draft 产出即内联 diff 预览（±对照，折叠长上下文，长行折行已修）；
 - 提交即看到：审批态 + DocApplied 后的 CodeDiffReport 进展锚（「代码影响面分析中 → 结论：需要/不需要更新代码 → builtin-devops-core 链接」）——用户在 chat 里能看到文档改动引发的下游全链；
-- 免打扰边界：属性类回整自动免审（R-CTX 口径），内容级走查重+人审闸不变。
+- 免打扰边界：属性类回整自动免审（R-CTX 口径），内容级检查重+人审闸不变。

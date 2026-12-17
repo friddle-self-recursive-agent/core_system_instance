@@ -59,7 +59,7 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-user-system}]
 | 阶段 | 范围 | 退出条件 |
 |---|---|---|
 | U0 | ldap-authn Provider：管理面 API 认证打通（拿现有账号实测） | 用现有账号换取 token 成功 |
-| U1 | ldap-dir Provider + user-dir-sync：全量同步 → User/Group 落库 | 本地库人数=LDAP 人数，diff 抽查为零 |
+| U1 | ldap-dir Provider + user-dir-sync：全量同步 → User/Group 入库 | 本地库人数=LDAP 人数，diff 抽查为零 |
 | U2 | 组→role 映射 Rule：权限系统 role 持有者=LDAP 组投影 | 改 LDAP 组 → 一轮同步 → role 变化可观测 |
 | U3 | feishu Provider：userid-lookup 打通（映射率统计） | 映射覆盖率 ≥95%（未映射=Event warn） |
 

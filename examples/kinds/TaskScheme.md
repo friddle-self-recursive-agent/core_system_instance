@@ -39,5 +39,5 @@ spec:
 
 ```yaml
 # ✗ rollback: {policy: manual}——policy 闭合集 never|auto|ask|optional
-# ✗ 同文件放 build+verify 两个 TaskScheme——违 R-DOC-8，落库必拆单文件
+# ✗ 同文件放 build+verify 两个 TaskScheme——违 R-DOC-8，入库必拆单文件
 ```

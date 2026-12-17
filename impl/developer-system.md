@@ -23,7 +23,7 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-developer-system}]
 | artifact | storage-system（本机 files/ 目录，digest） | oss-driver（可选外接：远程归档） |
 | gate / notify | 本地红线脚本 + 本地通知 | 部署侧渠道（build-status 回写、gate-status 抽查） |
 
-**这是"意图在文档、现实在外部、Workflow 拉齐"的节点级应用**：service/connectorOps 绑定写在节点声明里
+**这是"意图在文档、现实在外部、Workflow 对齐"的节点级应用**：service/connectorOps 绑定写在节点声明里
 （对齐 workflow.md 节点流转实现面=ConnectorOps），deployed 实例=另一组绑定值，不是另一份设计。
 
 ## 1. 架构（builtin 缺省形态）
@@ -68,14 +68,14 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-developer-system}]
 
 ## 4. 如何开发（落地顺序；builtin 先行）
 
-1. **本地链路**（builtin 首圈，零外部依赖）：gitfs 本地仓 + exec-local build + storage 本地 files/ + 本地通知——先跑通 §5 走查。
+1. **本地链路**（builtin 首圈，零外部依赖）：gitfs 本地仓 + exec-local build + storage 本地 files/ + 本地通知——先跑通 §5 检查。
 2. **TaskScheme `build-and-verify`**：先手工跑通五步（execution-model.md §3 模板），再入库过审。
 3. **Workflow(developer-main)**：watch 事件 + 2m 巡检。
 4. **scm connector 契约测试**：五 op conformance（首跑/重跑幂等/失败路径）；builtin=gitfs 本地实现先行。
 5. **变体接入**（可选升级）：onedev/远程渠道按节点绑定替换接入，绑定值与实测契约落 `业务侧开发实例仓` 仓。
 6. **验收对账**：Goal.A1–A5 每条挂一个探针（A1=pickup p95；A2=红线 100%；A3=产物 digest 抽验；A4=通知演练；A5=本循环自身）。
 
-## 5. 首圈走查（"开始的循环"；builtin 形态）
+## 5. 首圈检查（"开始的循环"；builtin 形态）
 
 ```
 1. 开发者本地 commit → hook → Event(ExternalChanged, source=gitfs-local)
@@ -111,15 +111,15 @@ onedev 等远程 SCM 是这一圈跑通**之后**的节点绑定替换。
 
 **结论：可行。builtin=本地目录+本地 git+本地构建，一条 workflow 走天下；部署实例=节点绑定替换，设计与实现双分离。**
 
-## 8. 开发作业三闸对账（#70/#72 活体教训，2026-11-29）
+## 8. 开发作业三闸对账（#70/#72 实际教训，2026-11-29）
 
 ### 8.1 三闸与声明载体（在册文本已齐）
 
 | 闸 | 声明内容 | 载体 | 机读落点 |
 |---|---|---|---|
 | ① build 闸（#70） | 会话内 `go build && go vet`（有 `*_test.go` 再 `go test`）**全绿才算完成**；不是只靠 Verifying 相位事后审计 | `examples/developer-system/system.yaml` → `spec.ops[develop].job` 第 4 步 | workservice `cmd/cored/dev_gate_lint.go` → `developerGateReqs[build-gate]` |
-| ② push 闸（#72） | `git add/commit` 后**立即** `git push origin agent/issue-<N>`；push 失败不得 converged、如实 `[decision:blocked]`；父链 repo-push 只做交叉汇总合入 main（两处 push 职责分离） | 同上第 5 步（run239 活体：4/9 分支未 push → repo-push 分诊器看不见、main 漏并） | 同上 `[push-gate]` |
-| ③ 交付闸（#72） | `[decision:done]`/`[decision:blocked]` 词形收尾；**push 回执缺失禁 done** | 同上第 6 步；验收 op 同词形 | 同上 `[delivery-gate]`；引擎消费 `internal/workflow/inneragent.go` `InnerDone` / `workflow.go` 判断分叉词 |
+| ② push 闸（#72） | `git add/commit` 后**立即** `git push origin agent/issue-<N>`；push 失败不得 converged、如实 `[decision:blocked]`；父流程 repo-push 只做聚合汇总合入 main（两处 push 职责分离） | 同上第 5 步（run239 实际：4/9 分支未 push → repo-push 分诊器看不见、main 漏并） | 同上 `[push-gate]` |
+| ③ 交付闸（#72） | `[decision:done]`/`[decision:blocked]` 形态收尾；**push 回执缺失禁 done** | 同上第 6 步；验收 op 同形态 | 同上 `[delivery-gate]`；引擎消费 `internal/workflow/inneragent.go` `InnerDone` / `workflow.go` 判断分叉词 |
 
 worktree / branch agent / issue-N / commit 规范同一载体：`job` 第 1–3、5 步（`agent/issue-<N>` 分支、`worktrees/issue-<N>` worktree、`fix: <issue 标题> #<N>` commit message）；D 侧 `concepts/workflow.md` `systemBinding.developerSystem.default` + `rule/rule_eng.md` R-ENG-6 收口。验收=`op=acceptance` 作业（逐条解释 `verification.conditions` 给命令+输出摘要，全通过 done / 任一不过 blocked）。
 
@@ -131,7 +131,7 @@ worktree / branch agent / issue-N / commit 规范同一载体：`job` 第 1–3�
 - `LintDeveloperServiceDesc(raw)`——apiserver ServiceDesc 写入面的原始文档字节（「写入即验」挂点）；
 - `LintDeveloperServiceDescFile(path)`——交付前静态自检入口。
 
-语义：三闸齐备=零缺口；op=acceptance 只验③；非 developer 系/空作业=不适用（诚实不越权）；解析失败=显式缺口（不冒充合规）。
+语义：三闸齐备=零缺口；op=acceptance 只验③；非 developer 系/空作业=不适用（诚实不越权）；解析失败=显式缺口（不谎称合规）。
 
 ### 8.3 本轮发现：在册载体的机读缺陷（档 3，待宿主侧收口）
 

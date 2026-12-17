@@ -1,23 +1,23 @@
-# gh-issue-trigger —— GitHub Issue 批量合判 → 扇出修复 → 交叉汇总回评（2026-12-03 重构）。
+# gh-issue-trigger —— GitHub Issue 批量研判 → 派发修复 → 聚合汇总回帖（2026-12-03 重构）。
 #
 # 用户裁决：「builtin-devops-core 是开发流程。然后 gh-issue-trigger 依赖它。然后
-# core-system-developer-loop 依赖它」——本 workflow 只保留 issue 特有的触发面与回评面，
+# core-system-developer-loop 依赖它」——本 workflow 只保留 issue 特有的触发面与回帖面，
 # 执行段（开发/验收/设计图像认证/发版/收尾）整体引用开发流程本体，不再逐节点重复声明。
 #
 # 依赖关系（§1.4 子 workflow 引用：unit=workflow + workflow + entryNode）：
-#   子链 dev-flow 节点 → builtin-devops-core，entryNode: developer-system
-#   （子链自己已用 doc-apply 落稿，故子 run 从 Executing 切入：开发 → 验收 → 设计图像认证
+#   子流程 dev-flow 节点 → builtin-devops-core，entryNode: developer-system
+#   （子流程自己已用 doc-apply 写入，故子 run 从 Executing 切入：开发 → 验收 → 设计图像认证
 #     → 发版 → 收尾）
 #
-# 拓扑（父链+子链两段）：
-#   父链：Idle(拉批) → Analyzing(batch-judge 合判) → AwaitingApproval(自审批) → Planning(扇出多链)
-#        → Reporting(merge 交叉汇总) → [release 判断边] → Releasing(repo-push 交叉汇总提交)
-#   子链：Idle(受理) → Planning(doc-apply 落稿) → Executing(引用开发流程) → Feedback(逐 issue 回评)
+# 拓扑（父流程+子流程两段）：
+#   父流程：Idle(拉取批次) → Analyzing(batch-judge 研判) → AwaitingApproval(自动审批) → Planning(派发多个子流程)
+#        → Reporting(merge 聚合汇总) → [release 判断边] → Releasing(repo-push 聚合汇总提交)
+#   子流程：Idle(受理) → Planning(doc-apply 写入) → Executing(引用开发流程) → Feedback(逐 issue 回帖)
 #
-# judge 防重扇出（issue #40）：batch-judge 的 briefing 由执行面注入「处理状态清单」——判据为
-# 修复链回评标记与在途扇出锚 fanout:<parent>:<issue>。双层闸：①呈现层 handled 项默认 defer；
-# ②机械层 judge 仍判 fix 但理由无 re-fix 词形 → 收敛回 defer。issue 重开=状态清零；修完不自动
-# 关闭（用户明示）——只回评留痕，保持 open。
+# judge 防重复派发（issue #40）：batch-judge 的 briefing 由执行面注入「处理状态清单」——判据为
+# 修复链回帖标记与在途派发锚 fanout:<parent>:<issue>。双层闸：①展示层 handled 项默认 defer；
+# ②机械层 judge 仍判 fix 但理由无 re-fix 形态 → 收敛回 defer。issue 重开=状态清零；修完不自动
+# 关闭（用户明示）——只回帖留痕，保持 open。
 apiVersion: core/v1
 kind: Workflow
 metadata:
@@ -27,7 +27,7 @@ metadata:
     core/origin: custom
     role: issue-loop
 spec:
-  enabled: true                     # 实例已落地（2026-11-28 全链实跑——enabled:false=模具态门拦 run 不落）
+  enabled: true                     # 实例已落地（2026-11-28 全链运行——enabled:false=模板态门禁拦截 run 不落）
   immutableNodes: false
   undeletable: false
   connector: connector-ops/connectops-gh
@@ -55,7 +55,7 @@ spec:
     services: [self-recursive-core]
     keywordMatch: ""
     timer:
-      enabled: true                 # 入口 1：定时整理（每 1h 批量全量扫描未 close Issue）
+      enabled: true                 # 入口 1：定时巡检（每 1h 批量全量扫描未 close Issue）
       interval: 1h
       cron: "0 * * * *"
     collector:
@@ -73,16 +73,16 @@ spec:
       interval: 1h
       cron: "0 * * * *"
   entryPoints:
-    - {node: gh-issue-fetch, phase: Idle, enabled: true, events: [GhIssueEvent], description: "入口：connectops-gh watch 桥自产 GhIssueEvent（新开/重开 Issue）即时进入——一事件一 run，run 内 batch-judge 合判全量批再扇出多链"}
+    - {node: gh-issue-fetch, phase: Idle, enabled: true, events: [GhIssueEvent], description: "入口：connectops-gh watch 桥自产 GhIssueEvent（新开/重开 Issue）即时进入——一事件一 run，run 内 batch-judge 研判全量批再派发多个子流程"}
   ingest:
     dedup: {window: 10m}
     group: {by: issue, max: 50}
     filterLevels: [info, warn, error, fatal]
-  approval:                         # 2026-11-28 用户裁定：builtin workflow 自审批缺省（规则 23）
+  approval:                         # 2026-11-28 用户裁定：builtin workflow 自动审批缺省（规则 23）
     mode: agent
     autoCriteria: "Issue 分类明确、修复方案只涉及文档更新或非破坏性代码修改且测试全绿时自动批准；涉及删库/权限/生产配置转人工"
     maxRiskLevel: low
-  # —— 绑定与验收：真执行在 builtin-devops-core（此处留档供页面展示，不重复执行）——
+  # —— 绑定与验收：实际执行在 builtin-devops-core（此处留档供页面展示，不重复执行）——
   systemBindings:
     developerSystem:
       service: developer-system
@@ -109,37 +109,37 @@ spec:
       - {id: gh-ci-green, kind: test, title: "GitHub CI 全绿（gh 查 run 状态）", command: "connectops-gh/check-runs", required: true}
       - {id: design-image, kind: agent, title: "设计图像认证（设计图 vs 实拍逐屏 VLM 比对）", command: "certify-design-image", required: true}
   phases:
-    # —— 父链：批量合判 → 扇出 → 交叉汇总 → 提交 push ——
-    - {name: gh-issue-fetch,   phase: Idle,             title: "1. 拉取待整理 Issue（issue-list 全量）", unit: connectops, connector: connectops-gh, op: issue-list, params: {repo: core_system_workservice, state: open}, provider: openai-default, modelTier: low,      entryEvents: [GhIssueEvent]}
-    - {name: batch-judge,      phase: Analyzing,        title: "2. 批量合判（一次分析全部 Issue→执行计划 WorkflowPlan[fix/defer 项]）", unit: agent, executor: inner, op: judge-issues-batch, provider: openai-default, modelTier: high, globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/issue-judge]}
-    - {name: approval-gate,    phase: AwaitingApproval, title: "3. 自审批（mode=agent 判决+DocumentDiff 留痕，超险回退人工）", unit: gate, op: approval-check, provider: openai-default, modelTier: low}
-    - {name: fanout-fixes,     phase: Planning,         title: "4. 扇出子 run（每计划项一 run 多链并行，parentRun 锚；父 run join 等全部终态）", unit: workflow, op: gh-issue-trigger, fanout: {from: plan, key: items}, entryNode: doc-apply, join: all, provider: openai-default, modelTier: low}
-    - {name: merge-results,    phase: Reporting,        title: "5. 交叉汇总（子链终态现查→汇总稿；decision=release 才入发版支线）", unit: agent, executor: inner, op: merge-results, provider: openai-default, modelTier: standard}
-    - {name: repo-push,        phase: Releasing,        title: "6. 交叉汇总提交（agent/* 修复分支并入基线→push；release 判断边才达）", unit: connectops, connector: connectops-gh, op: repo-push, params: {repo: core_system_workservice, branchPrefix: "agent/", baseBranch: main}, provider: openai-default, modelTier: low}
-    # —— 子链：单条计划项执行（子 run 从 doc-apply 受理，parentRun 锚回填父 run）——
-    - {name: doc-apply,        phase: Planning,         title: "S1. Doc Apply（计划项落稿：fix=修复要点/defer=为什么不做）", unit: agent, executor: inner, op: apply-doc, provider: openai-default, modelTier: standard, globalRuleRefs: [rule/rule_doc], entryEvents: [sub:plan-item]}
+    # —— 父流程：批量研判 → 派发 → 聚合汇总 → 提交 push ——
+    - {name: gh-issue-fetch,   phase: Idle,             title: "1. 拉取待处理 Issue（issue-list 全量）", unit: connectops, connector: connectops-gh, op: issue-list, params: {repo: core_system_workservice, state: open}, provider: openai-default, modelTier: low,      entryEvents: [GhIssueEvent]}
+    - {name: batch-judge,      phase: Analyzing,        title: "2. 批量研判（一次分析全部 Issue→执行计划 WorkflowPlan[fix/defer 项]）", unit: agent, executor: inner, op: judge-issues-batch, provider: openai-default, modelTier: high, globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/issue-judge]}
+    - {name: approval-gate,    phase: AwaitingApproval, title: "3. 自动审批（mode=agent 判决+DocumentDiff 留痕，超险回退人工）", unit: gate, op: approval-check, provider: openai-default, modelTier: low}
+    - {name: fanout-fixes,     phase: Planning,         title: "4. 派发子 run（每计划项一 run 多个子流程并行，parentRun 锚；父 run join 等全部终态）", unit: workflow, op: gh-issue-trigger, fanout: {from: plan, key: items}, entryNode: doc-apply, join: all, provider: openai-default, modelTier: low}
+    - {name: merge-results,    phase: Reporting,        title: "5. 聚合汇总（子流程终态即时查询→汇总草稿；decision=release 才入发版分支）", unit: agent, executor: inner, op: merge-results, provider: openai-default, modelTier: standard}
+    - {name: repo-push,        phase: Releasing,        title: "6. 聚合汇总提交（agent/* 修复分支并入基线→push；release 判断边才达）", unit: connectops, connector: connectops-gh, op: repo-push, params: {repo: core_system_workservice, branchPrefix: "agent/", baseBranch: main}, provider: openai-default, modelTier: low}
+    # —— 子流程：单条计划项执行（子 run 从 doc-apply 受理，parentRun 锚回填父 run）——
+    - {name: doc-apply,        phase: Planning,         title: "S1. Doc Apply（计划项写入：fix=修复要点/defer=不做原因）", unit: agent, executor: inner, op: apply-doc, provider: openai-default, modelTier: standard, globalRuleRefs: [rule/rule_doc], entryEvents: [sub:plan-item]}
     # S2. 开发流程引用（唯一权威定义在 builtin-devops-core；本节不重复声明 develop/verify/deploy/release）
     - {name: dev-flow,         phase: Executing,        title: "S2. 开发流程（引用 builtin-devops-core：开发→验收→设计图像认证→发版→收尾）", unit: workflow, workflow: builtin-devops-core, entryNode: developer-system}
-    - {name: issue-feedback,   phase: Feedback,         title: "S3. 逐 Issue 回评（真发 issue-comment——做了/为什么不做都有反馈，闭环）", unit: connectops, connector: connectops-gh, op: issue-comment, params: {repo: core_system_workservice, body: "gh-issue-trigger 自动修复链已处理该 issue（执行留痕见 run 卡与 DocumentDiff）。"}, provider: openai-default, modelTier: low}
+    - {name: issue-feedback,   phase: Feedback,         title: "S3. 逐 Issue 回帖（实际发送 issue-comment——做了/不做原因都有反馈，闭环）", unit: connectops, connector: connectops-gh, op: issue-comment, params: {repo: core_system_workservice, body: "gh-issue-trigger 自动修复链已处理该 issue（执行留痕见 run 卡与 DocumentDiff）。"}, provider: openai-default, modelTier: low}
   transitions:
-    # 父链
+    # 父流程
     - {from: Idle,             on: advance,          to: Analyzing}
     - {from: Idle,             on: "entry:GhIssueEvent", to: Analyzing}
     - {from: Analyzing,        on: advance,          to: AwaitingApproval}
     - {from: Analyzing,        on: worth_fixing,     to: AwaitingApproval}
-    - {from: Analyzing,        on: ignore,           to: Planning}            # 整批不做≠沉默：全部 defer 项仍扇出子链，逐 issue 回评后由 merge 归档
+    - {from: Analyzing,        on: ignore,           to: Planning}            # 整批不做≠沉默：全部 defer 项仍派发子流程，逐 issue 回帖后由 merge 归档
     - {from: AwaitingApproval, on: advance,          to: Planning}
     - {from: AwaitingApproval, on: ApprovalGranted,  to: Planning}
     - {from: AwaitingApproval, on: ApprovalRejected, to: Failed}
     - {from: Planning,         on: fanout-complete,  to: Reporting}
     - {from: Reporting,        on: release,          to: Releasing}
-    # 子链（子 run 从 doc-apply 受理）
+    # 子流程（子 run 从 doc-apply 受理）
     - {from: Idle,             on: "entry:sub:plan-item", to: Planning}
     - {from: Planning,         on: advance,          to: Executing}
-    - {from: Planning,         on: defer,            to: Feedback}            # defer 项不修复直达回评
-    - {from: Executing,        on: fanout-complete,  to: Feedback}            # 子 run 终态→回评（发版已在开发流程内）
+    - {from: Planning,         on: defer,            to: Feedback}            # defer 项不修复直达回帖
+    - {from: Executing,        on: fanout-complete,  to: Feedback}            # 子 run 终态→回帖（发版已在开发流程内）
     - {from: Executing,        on: advance,          to: Feedback}            # 兜底：子 run 缺席时机械前进不卡死
-    #   Feedback 无 advance 行=有意：回评发完即收束（子链闭环终点）。
+    #   Feedback 无 advance 行=有意：回帖发完即收束（子流程闭环终点）。
   onEscalate: {action: pause, notify: bind-role}
   onFailed:
     backoff: 30s*2^n

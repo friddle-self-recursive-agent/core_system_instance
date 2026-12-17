@@ -17,7 +17,7 @@ spec:
     - {op: deploy, params: {context: map, release: string}, idempotent: false, job: |-
         部署作业（2026-11-28 用户裁决：部署和重启都是本系统 agent 做）：
         1. 确认目标产物在位（最新 release 产物或开发目录 build 产物；缺席=如实报告不安装）。
-        2. 按部署拓扑安装：cored 换装=/home/friddle/bin 下 mv 备旧换新（Text busy 用 mv rename，勿 cp 覆盖在途）；web dist 落 plugin submodule 对应路径。
+        2. 按部署拓扑安装：cored 替换部署=/home/friddle/bin 下 mv 备旧换新（Text busy 用 mv rename，勿 cp 覆盖在途）；web dist 落 plugin submodule 对应路径。
         3. 重启服务：systemctl restart dsh-core-system（插件宿主）；如涉及 plugin TS 变更须顺序重启双服务。
         4. 重启后健康核验：systemctl is-active + cored.addr mtime 刷新 + 端口监听在位（dsh-pid 锚定 ss）。
         5. 输出部署结论（装了什么/重启了什么/健康证据），带 [decision:done]（失败=[decision:blocked]）。

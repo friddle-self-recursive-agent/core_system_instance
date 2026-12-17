@@ -17,7 +17,7 @@ tags: [domain:devops, workflow:builtin-devops-core, contract:decl, audit:2026112
 - kind=Workflow，name=builtin-devops-core，metadata.scope=devops，`labels.domain=devops`。
 - 层级 builtin-default：`enabled: true`（devops 域出厂默认开启，可关）、`immutableNodes: false`（节点可配，不默认锁死）、`undeletable: true`。
 - services.involved=[devops]（scope-service=devops，scopeRole=scope-agent→`agent/devops-agent`），mode=act。
-- 执行单元只用既有词形：`connectops|agent|service|gate`；`event-bind`/`approval-gate`/`finish` 均为 **unit=gate 控制节点**，非新 unit、非新审批机制（对应设计 §2.1「event-bind 不是新 unit」）。
+- 执行单元只用既有形态：`connectops|agent|service|gate`；`event-bind`/`approval-gate`/`finish` 均为 **unit=gate 控制节点**，非新 unit、非新审批机制（对应设计 §2.1「event-bind 不是新 unit」）。
 
 ## 2. 入口（entryEvents / 阶段 3 inspection-hang 接入）
 
@@ -33,8 +33,8 @@ tags: [domain:devops, workflow:builtin-devops-core, contract:decl, audit:2026112
 
 inspection-hang 专用声明（`spec.inspectionHang`）：
 
-- `scope: devops` —— 目标词形：事件 scope 从 global 改为 devops；event.metadata.scope ∈ agent.spec.eventScopes 强制校验。
-- `gracePeriod: 10m` + `graceFrom: cored-ready` —— 以 cored ready（重启完成）时刻起算，10min 内 session 未拉起不判异常（避开正常拉起，与 #90/#82 同一时钟）。
+- `scope: devops` —— 目标形态：事件 scope 从 global 改为 devops；event.metadata.scope ∈ agent.spec.eventScopes 强制校验。
+- `gracePeriod: 10m` + `graceFrom: cored-ready` —— 以 cored ready（重启完成）时刻起算，10min 内 session 未启动不判异常（避开正常启动，与 #90/#82 同一时钟）。
 - `dedup: "<workflow>:<reason>"` —— 与 scheme.yaml:423 Escalate dedup 契约同语义键：同因刷新不新建 run；`payloadRunIds: true` 表示 run 号进 payload 列表。
 - `target: agent-judge` —— EventBind 落点=agent-judge 控制节点。
 
@@ -54,17 +54,17 @@ event-bind(gate, 5 entryEvents) ──→ agent-judge(op=judge-devops, globalRul
        └─ 交叉：branches.cross=true, maxParallel=2, order=[proposal, up]（judge 可同时含两分支）
 ```
 
-- **A 路**：提案必经审批闸，不直接落库。`approval-gate` 复用 `core-system-developer-loop.yaml:94` 同名闸
+- **A 路**：提案必经审批闸，不直接入库。`approval-gate` 复用 `core-system-developer-loop.yaml:94` 同名闸
   （AwaitingApproval，`ApprovalGranted→Planning`）与 scheme.yaml:527 approvalGate adapter（human/agent/auto + fallback）；
   `reuseRef` 为声明面标注，非新建节点。developer-system/deploy-system 两节点同为 `unit=service`（内部 agent 执行，
   contextPassing 必传上一轮详细上下文，permissionRole 随文档授予）。
 - **B 路**：`service-up`（unit=service，service=devops，默认内置 agent 拉服务）→ `watch`（samples=3、interval=1m、allOk=finish）。
   失败回灌 judge 最多 3 轮（`params.maxRounds=3`）后 Escalate；`onFailed` 由既有 backoff/rollbackPolicy 承接。
-- **gate 零新词形**：`event-bind`/`approval-gate`/`finish` 均为 unit=gate，不新增 unit 词形。
+- **gate 零新形态**：`event-bind`/`approval-gate`/`finish` 均为 unit=gate，不新增 unit 形态。
 
-## 4. agent-judge 输出扩展（目标词形声明，非已接线）
+## 4. agent-judge 输出扩展（目标形态声明，非已接线）
 
-`spec.agentJudgeAdapter`（YAML 中仅为**目标词形声明**）对齐设计 §2.2：
+`spec.agentJudgeAdapter`（YAML 中仅为**目标形态声明**）对齐设计 §2.2：
 
 - `llm.prompt.system` / `userTemplate` / `ruleRefs: [rule/issue-judge]` / `fewShot`（可配置提示词，不再是硬编码字面量）。
 - `outputs: []{id, kind, to}`：`worth_fixing|ignore|proposal|up|close|blacklist|bind`，每条带声明式路由 `to`。
@@ -108,6 +108,6 @@ CORE_DOCS_ROOT=I/examples/workflows \
 5. **developer-loop 闸复用**：A 路 `approval-gate` 复用现成闸而非新建，本 YAML 仅以 `reuseRef` 标注；
    运行期引用解析/嵌套 run 的 `entryNode` 接线随 developer-loop 修订确认。
 6. **前端配置面板**：workflow-config 的 agent-judge 配置面板（绑 agent、模型、提示词、输出分支）属 web 实现面，
-   本波未改；声明面已备齐目标词形。
+   本波未改；声明面已备齐目标形态。
 
 > 本契约只描述声明面与前置缺口，不宣称 judge 判定、prompt 注入、事件注册或闸复用已在代码实现。
