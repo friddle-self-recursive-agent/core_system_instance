@@ -22,7 +22,7 @@ labels: {tier: runtime}
 | R-UX-7 对象工作台 | 六片：tag/tagType、Rule、ctx pack、ops、markdown、scheme 预览 | 统一 doc/session/workflow/event 四类对象；对话画重点用 markdown |
 | R-UX-8 命令行同源 | corectl 与 console 同一 API 面 | CLI 不是第二套 API；新控制面能力先落 API 再落 CLI/界面 |
 | R-UX-9 任务中心 | 任务中心聚合 run/task/session | 进行中的工作一处可见；深链进详情 |
-| R-UX-10 内容优先 | 首屏=核心业务内容+相关任务/会话 | scheme 详情默认不展示，点击弹窗；修改主通路=对话改文档→Apply，手改 YAML 是最后手段 |
+| R-UX-10 内容优先 | 首屏=核心业务内容+相关任务/会话 | 按需查看 Scheme。对象详情只保留页头编辑入口，分区编辑、AI 起草和粘贴的变更统一预览后确认 Apply |
 | R-UX-11 收纳让位 | 默认一个功能一个入口，内容和操作区均用高密度布局 | 优先为关键信息留出空间。按[控制台样式验收](../acceptance/console/style.md#功能入口与信息密度)核对桌面和窄屏，检查页头、正文、侧栏和菜单是否重复展示操作，审计结果记录在 `acceptance/console/` |
 | R-UX-12 列表页布局 | tab 分层+主轴左右双栏 | 左列表右详情；tab 按状态分层不按 kind 分 |
 | R-UX-13 导出注记不上界面 | 导出注记过滤在投影层 | 投影层过滤，不是前端 if——漏过滤=界面脏词 |
