@@ -34,7 +34,7 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 - keyset 游标不透明，内部 `(sortKey, lastRv, scopePath, temperature)`；**禁用 OFFSET**。
 - 一次对账/导出固定 `highWaterRv`，分页全程快照不漂移（P3）。
 - 列表投影 SELECT 不取 `content` 列（perf-lint-baseline §1.2 ③已有口径）；正文 `Get(ref)`，冷层 `Expand(ref)`。
-- 端点形态先占位、实现随行补记（perf-lint-baseline §2.4 范式）：读面扩展为 `GET /v1/docs` 的游标参数与 `GET /v1/docs/{ref}/expand`；未接线=显式 501/unbound，不静默降级为全量读。
+- 分页读取使用 `GET /v1/docs` 的游标参数与 `GET /v1/docs/{ref}/expand`；未接线=显式 501/unbound，不静默降级为全量读。
 
 ## 4. 维护面（workflow 节点，非内核 if-else）
 
@@ -50,7 +50,3 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 4. cleanup 节点按 `policy` 产出对应动作，`cleanup_log` 有行；重复执行水位无变化=零新账（幂等）。
 5. A 类账本无任何删除路径（code audit 扫描 delete 调用点）。
 6. 多 cored 共库场景：单写者归属生效 + 代际通知可达；未满足=该项 unverified，不许 PASS。
-
-## 6. 待定（不阻塞设计定稿）
-
-终态制：本文档只展示最终结果，变更历史只在 git 历史（runtime/acceptance.md、git log）。

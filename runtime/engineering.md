@@ -53,5 +53,3 @@
 运行时侧落地形态（rt_* schema 草案/装配旗标/验收收紧）见 core_system_instance runtime/perf-lint-baseline.md。
 
 **分类/分页/冷化/清理的统一内核见 [docs.md](docs.md)（R-DOC-11）**：`rt_*` 是其中运行态投影层（R 类），账本不动的口径不变；读面分页与冷层展开也由该内核统一定义。
-
-终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/rule/rule.md)）。

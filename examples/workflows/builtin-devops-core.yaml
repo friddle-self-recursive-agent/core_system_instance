@@ -86,7 +86,7 @@ spec:
         worktreeDir: "worktrees/<repo>/<slug>"
         tmpDir: "tmp/"
         maxFileLines: 800
-  # —— 验收（规则 18 Verify 硬 gate：code 走 ConnectorOps，agent 走判定；不得默认通过）——
+  # 验收条件由当前工作流声明，缺少证据时不得通过。
   verification:
     mode: both
     connector: connectops-code-audit

@@ -25,7 +25,7 @@ $L/metadatainfo.sh $CS && $L/personal-info.sh && $L/single-scheme.sh $CS/core/sc
 ### 1.3 corectl 日常面
 读：`corectl status/report/runs/events/sessions/workflows`；写：`apply/event publish/tick/loop`；自动化一律 `--json` + exit code。
 
-## 2. 实证经验（教训→纪律）
+## 2. 操作约束
 
 | 经验 | 实证锚 | 纪律 |
 |---|---|---|
@@ -43,7 +43,3 @@ $L/metadatainfo.sh $CS && $L/personal-info.sh && $L/single-scheme.sh $CS/core/sc
 - **文档体检 skill**：上条 1.1 序列包装；core_system 文档仓改动后必跑。
 - **验收截图**：headless chrome 批量截图 → 部署侧 tmp/ → 人读汇总进 acceptance/console/（截图本体不入库）。
 - **跨仓同步**：core_system（声明）改动 → 判断是否有实现面落点 → 有则 instance/workservice 同 commit 窗口内跟改（形态同源）。
-
-## 4. 退役账
-
-- 被取代条目直接删（终态制）；本节只留当前有效做法。

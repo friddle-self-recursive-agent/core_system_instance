@@ -44,14 +44,9 @@ Event(level=error, involved=某业务系统)
 | 凭据 | SASL/ACL 凭据 → Provider.auth.secret（A40），不入库 |
 | 可靠性 | 内置队列是真相：Kafka 发布失败重试→失败降级为本地分发+Event(warn)；不阻塞事件主路径 |
 
-## 4. 落地顺序
+## 4. 投递条件
 
-| 阶段 | 范围 | 退出条件 |
-|---|---|---|
-| N0 | feishu Provider + userid-lookup（依赖 impl/user-system.md U3 映射） | 测试事件私聊送达指定账号 |
-| N1 | ApprovalNeeded/Escalate 接飞书卡片（深链回 console） | 一次真实审批在飞书完成 |
-| N2 | Kafka 安装（走部署侧管道）+ kafka channel 发布 | 内置事件在 topic 可见，宕机重放无丢序 |
-| N3 | 跨机订阅（第二台机器消费） | 两机事件面一致 |
+按事件类型和订阅范围投递。通知失败不回滚事件事实，重试按事件身份去重。
 
 ## 5. 可行性分析（逐组件）
 
@@ -62,9 +57,3 @@ Event(level=error, involved=某业务系统)
 | Kafka on 集群 | ⚠️ 有条件 | 受限 SA 不能 create → 依赖部署侧发布管道排期；middleware 资源余量 | C3 渠道登记+运维协作；先单机版（KRaft）小资源起步 |
 | 深链回 console | ⚠️ 有条件 | 飞书外链→浏览器→dsh token 信任门 | 已配域名转发（tokened URL 模式）；卡片链接带一次性 token |
 | 事件风暴 | ⚠️ 有条件 | 大面积故障时飞书轰炸 | ingest 聚合（dedupKey 分组 max）+ minLevel 门槛 + 渠道级熔断（≥N 条/分切群摘要） |
-
-## 6. 审阅标注区
-
-| 标记 | 位置 | 说明 |
-|---|---|---|
-| | | |

@@ -25,15 +25,15 @@
 
 ## 2. 五机械闸 ↔ 探针映射（perf-lint-baseline.md §3）
 
-| # | 机械闸（perf-lint-baseline.md §3） | 机械载体 | 执行相位 | 状态 |
-|---|---|---|---|---|
-| 1 | lint 全绿含 max-file-lines | core_design lint 三 checker：metadatainfo / personal-info / max-file-lines | 本地前置 + Verify 相位 | 已落地（checker 在册，回潮即红） |
-| 2 | 截图强制：UI 轮无截图 = unverified 不许 PASS | `probes/report-audit.mjs`（R4/R5/R6：UI 类 pass 必须附截图引用、跳过截图话术即拦、引用截图须在盘） | 报告审计（出报告前置） | 已落地（本批，G-10 探针） |
-| 3 | 端到端点击链路三断言（按钮→路由→数据成链） | 验收 agent 产三断言脚本；报告侧由 `probes/report-audit.mjs` 校验 pass 项证据非空且可核（R3/R6） | 验收节点 + 报告审计 | 报告侧已落地；断言产器随循环销账（G-12 同批） |
-| 4 | 清场断言扩到 ops DB：`l<N>-` 前缀探针对象 + 心跳行 + ApprovalNeeded 孤儿行归零 | `probes/cleanup-audit.mjs`（R3 残留归零 / R4 孤儿引用 / R1·R2·R5 fail-closed） | 清场后、报告前 | 已落地（本批，G-11 探针） |
-| 5 | connectops-code-audit 在 Verify 相位强制执行 | workflow Verify 硬 gate（R-TYPE-3 ruleCheck 接线） | Verify 相位 | 待接线（G-12，open → backend+循环） |
+| # | 机械闸（perf-lint-baseline.md §3） | 机械载体 | 执行相位 |
+|---|---|---|---|
+| 1 | lint 全绿含 max-file-lines | core_design lint 三 checker：metadatainfo / personal-info / max-file-lines | 本地前置 + Verify 相位 |
+| 2 | 截图强制：UI 轮无截图 = unverified 不许 PASS | `probes/report-audit.mjs`（R4/R5/R6：UI 类 pass 必须附截图引用、跳过截图话术即拦、引用截图须在盘） | 报告审计（出报告前置） |
+| 3 | 端到端点击链路三断言（按钮→路由→数据成链） | 验收 agent 产三断言脚本；报告侧由 `probes/report-audit.mjs` 校验 pass 项证据非空且可核（R3/R6） | 验收节点 + 报告审计 |
+| 4 | 清场断言扩到 ops DB：`l<N>-` 前缀探针对象 + 心跳行 + ApprovalNeeded 孤儿行归零 | `probes/cleanup-audit.mjs`（R3 残留归零 / R4 孤儿引用 / R1·R2·R5 fail-closed） | 清场后、报告前 |
+| 5 | 声明了代码检查的工作流 | 由该节点绑定的 ConnectorOps 执行 | 验收节点 |
 
-映射口径：**1/2/4 今天即可机械执行**（checker + 两探针）；3 的断言产器与 5 的 Verify 接线是循环侧销账项（G-09/G-12），两探针先把「报告能不能被信任」判死。
+报告核对派发轮次、目标仓库和版本。缺少对应证据的检查标记为未验证。
 
 ## 3. 探针契约
 
@@ -41,7 +41,7 @@
 
 ### 3.1 report-audit.mjs（G-10 验收报告审计）
 
-- 输入：一份或多份 `acceptance/loop-<seq>.md` 形态报告（acceptance.md §4 列表形态 + §8 表格形态均可解析）；
+- 输入为 agent-core 运行时保存的验收报告及对应检查项。
 - 必检探针清单动态解析自 `acceptance/bugs/bug.md` §3（当前 B1–B14），找不到清单时 fail-closed 判 unverified（不默认放行）；
 - 判定规则：R1 无 probes 区→unverified；R2 必检项缺失→unverified；R3 pass 无证据→unverified；R4 UI 类 pass 无截图引用→unverified；R5 证据含「无图像输入/跳过截图」类话术→unverified（loop-77/78/79 反模式）；R6 引用截图不在盘→unverified；R7 状态词不识别→unverified；R8 显式 fail→FAIL；
 - 退出码：0=pass / 1=fail / 2=unverified / 3=用法·IO 错误；
@@ -74,5 +74,3 @@
 - 两探针零外部依赖（node 标准库 ± 系统 sqlite3 CLI），在验收节点可内联执行，不需要新部署面；
 - 解析器只覆盖 acceptance.md §4/§8 的标准形态；报告格式走样（无 probes 区、状态词手写变体）一律落入 unverified/fail——解析器的保守性是特性不是缺陷；
 - orphan 检查依赖实际对照表存在（session_heartbeat / rt_intake_sessions / sessions / tasks 等）；rt_* 表族落地（perf-lint-baseline.md §2）后对照面更完整，探针无需改动（自动发现）。
-
-终态制：本文档只展示最终结果，变更历史只在 git 历史。

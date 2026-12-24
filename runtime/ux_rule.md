@@ -36,6 +36,6 @@ labels: {tier: runtime}
 3. **变更回路**：改界面必跑 acceptance/console/ 全页审计基线；截图证据入 acceptance/（运行时临时截图走部署侧 tmp/，不入库）。
 4. **machine kv 不给人看**：审批/界面输出用人读五段结构；kv 形态只进留痕。
 
-## 3. 待办账
+## 3. 验收
 
-- declared-deferred 项随实现收敛在本节核销，不另开文档。
+按[控制台行为](../acceptance/console/console-ui.md)和[样式规范](../acceptance/console/style.md)检查核心操作、授权范围与异常反馈。

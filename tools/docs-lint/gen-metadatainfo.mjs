@@ -13,7 +13,6 @@ const SPECIAL = {
   'goal.md': { tags: [['goal', 'domain']], importance: 100 },
   'desc.md': { tags: [['desc', 'domain']], importance: 90 },
   'architecture.md': { tags: [['architecture', 'domain']], importance: 90 },
-  'open-questions.md': { tags: [['open-questions', 'doc']], importance: 70 },
   'bug.md': { tags: [['bug', 'doc'], ['acceptance', 'doc'], ['architecture', 'domain']], importance: 92 },
   'README.md': { tags: [['index', 'doc']], importance: 60 },
 

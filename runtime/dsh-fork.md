@@ -37,4 +37,4 @@
 
 ## 4. 与当前队列的关系
 
-loop-console-native（能力 C）先按 §11 E1/E2 做锁定模式；只有触发 §2 的条件时，才启动 fork 评估（本轮不预先 fork）。
+loop-console-native（能力 C）先按 §11 E1/E2 做锁定模式；只有触发 §2 的条件时，才启动 fork 评估。

@@ -13,61 +13,26 @@ dev-delivery loop：… → Execute（build/test/lint）→ Verify → Report
 - 语义验收：Goal.acceptance 探针逐条复测（agent 执行，结果入报告）；判不准的条目如实标 `unverified`，不伪造通过；
 - 回归验收：本 loop 之前所有已通过探针重跑（收敛要求：不回退）。
 
-## 2. loop 版本记录
+## 2. 验收对象与版本
 
-每次 workflow loop 执行结束（Report 相位）产出一条**带版本**的执行记录：
+一次验收绑定目标系统、Workflow 引用与版本、Run、节点、派发轮次、源代码提交和部署产物摘要。执行前读取当前设计及[回归检查](../acceptance/bugs/bug.md)。引用版本变化时明确本次采用的快照。
 
-| 项 | 约定 |
-|---|---|
-| 版本号 | `loop-<seq>`，seq 全局单调递增（持久于 ops DB，Report 相位分配） |
-| 内容 | 触发源、相位轨迹、文档 commit（core_design/core_system_instance）、代码 commit（workservice/plugin）、构建产物 digest、探针结果表、偏差清单、下一轮建议 |
-| 去向 | `acceptance/loop-<seq>.md`（**运行时临时文档，gitignore，永不提交**，R-PUB-3）+ ops DB 相位流水 |
-| 语义 | 版本记录是对账锚点：按版本可复查"这轮改了什么、验了什么、过没过" |
+## 3. 判定
 
-**目录分层**：
+按检查编号记录期望、实际结果、证据引用和判定。所有必检项通过且证据可核对时才可通过。观测结果与期望不符时标记失败。未执行、证据缺失或来自其他轮次时标记未验证。模型给出的完成文字不能代替独立检查。
 
-| 路径 | 内容 | 入库 |
-|---|---|---|
-| `acceptance/loop-<seq>.md` 等根文件 | 运行时验收报告 / 版本记录 | 否（.gitignore） |
-| `acceptance/<主题>/` | 设计 / 验收基线文档（如 `console/console-ui.md`；以及待修期间的**临时文档** `bugs/bug.md`） | 是（带 `.metadatainfo` 侧车，R-DOC-6；其中 `bugs/bug.md` 按 **R-DOC-10** 在任务完成并验证 OK 后直接删除） |
+## 4. 运行时报告
 
-主题子目录按领域分（`console/`、`bugs/`、`agent/`、`workflow/`…），运行时报告不混入主题目录；其中 **`acceptance/bugs/bug.md`（对应 core_design `bug.md`）为待修不一致项的中间临时文档（R-DOC-10）**：在待修与验证期间作为验收报告必检的 `B1–B14` 探针集，**一旦任务完成且验证 OK 后，对应 Bug 条目及 `bug.md` 临时文档直接删除**，正式设计文档只保留收敛一致的终态。
+agent-core 保存测试输入、时间、执行环境、脱敏日志、截图、文件摘要和结论。报告按任务和派发轮次查询。失败时保留失败位置及已经完成的检查。没有会话标识的启动错误仍需有错误报告。
 
-## 3. 收敛判定（系统自身验收）
+## 5. 设计与实现
 
-dev-delivery 自举循环的终止不是"跑完一轮"，是**收敛**：
+实现未满足既有契约时记录缺陷，修复后重复验证。设计依据本身有误时提交 Proposal，经审核合并当前结论。公开验收基线描述检查方法与期望。
 
-1. 文档→实现对账：core_design 声明的概念/规则（含 `bug.md` / `acceptance/bugs/bug.md` 中的 BUG-001~009 修复契约），在 workservice/plugin 代码里均有落点（对账表全绿或明确标 declared-deferred）；
-2. 连续 N 轮（默认 3）loop 无新偏差、全探针绿 → 判定收敛，loop 转 watch-only；
-3. 收敛报告（终版 loop 记录）是人批 Resume/验收的唯一交接物。
+## 6. 数据隔离
 
-## 4. 验收报告模板（acceptance/loop-<seq>.md）
+探针在授权范围内执行。敏感值由实例的密钥存储解析。报告只保留必要的引用与脱敏证据。
 
-```
-# loop-<seq> <date>
-trigger: <事件/点火/人工>
-docs: core_design@<sha> core_system_instance@<sha>
-code: workservice@<sha> plugin@<sha>
-build: <结果>  test: <n passed / n total>  lint: <R-PUB-1 / R-DOC-6 / R-DOC-8 结果>
-probes:
-  - <Goal.acceptance 条目>: pass|fail|unverified（证据一行）
-  - <acceptance/bugs/bug.md B1..B9 条目>: pass|fail|unverified（BUG-001~009 回归证据一行）
-deviations:                       # 与设计文档不一致处
-  - <现象> → <处置：修代码 | 改文档（已提交 <sha>）| 挂起>
-next: <下一轮建议>
-```
-
-## 5. 设计偏离回写（运行时改文档）
-
-运行时发现设计不合理 → **改设计文档并提交**（core_design / core_system_instance），方向约束：**解耦、通用性、扩展性**。改动走同一条 git 历史（终态制，无版本号标注）。报告 deviations 区记录"现象→处置"，改文档的处置必须给出 commit。
-
-## 6. 可行性
-
-| 风险 | 等级 | 缓解 |
-|---|---|---|
-| 报告造假（unverified 标 pass） | ⚠️ 中 | 机械项退出码不可伪造；语义项 R-PUB-1 lint + 人抽查终版报告 |
-| 版本号断档/重放 | ✅ 低 | seq 持久于 ops DB，重启不重置 |
-| acceptance/ 目录膨胀 | ✅ 低 | 运行时临时文档；保留策略由 metrics 摘要 workflow 收（默认 7 天，终版除外） |
 ## 7. 探针无副作用（硬性要求，KI-001）
 
 验收探针**不得携带外部副作用**：不得真实外发邮件/消息、不得写外部系统、不得修改集群。理由：探针会重跑且逐轮复制继承，带副作用的验收会线性放大噪声（KI-001 邮件风暴）并使验收不可重放。
@@ -83,7 +48,7 @@ next: <下一轮建议>
 - **标题**：`[<scope>] <里程碑一句话>（loop-<seq>）`——人一眼知道"哪个系统、成了什么、哪轮"；
 - **结论段**：结论 + 关键证据指针（探针脚本/日志/查询面路径）；不写"应该/大概"，只写机械证据；
 - **页面截图**（UI/交互/渲染类验收**必须**）：简单几张即可（主屏 + 关键流 1-2 张），由内置 Skill `acceptance-screenshot`（Provider=`browser-headless`，工具=`chromium-headless`）在验收节点经 agent 调用产出；截图存 `acceptance/shots/loop-<seq>-*.png`（gitignore，R-PUB-3 永不入公开仓）；截图失败=该项标 unverified，不得用文字替代；
-- **偏差与余量**：deviations 区逐条"现象→处置"；declared-deferred 余量清单显式列出；
+- **偏差与余量**：deviations 区逐条"现象→处置"；列出缺少证据的检查项；
 - **产物与提交**：代码/文档提交号、验收产物路径。
 
 workflow override 的默认验收报告标准=本节：dev-delivery override 尾节点（notify-report）产出的报告必须满足以上格式与截图要求。

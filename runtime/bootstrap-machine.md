@@ -1,86 +1,18 @@
-# Runtime — 自举机与双 dsh profile
+# 自举环境与执行节点
 
-> R14.1 指定：自举机的运行时设计（机器定位、双 profile 分工、自举顺序、install 步骤草案）。
-> 本文只做设计；机器现状已按本文 §0 完成（事实记录），后续步骤不实施。
+每个实例独立指定服务地址、持久化卷、受信主机和执行环境。示例使用逻辑引用。实际地址、账号、密钥和工具路径由实例解析。
 
-## 0. 机器现状（已验证事实）
+## 启动与健康
 
-| 项 | 现状 |
-|---|---|
-| 形态 | 内网 KVM 宿主上的一台 LXC 容器（ubuntu 24.04，8C/16G/150G，非特权+nesting，开机自启） |
-| 基础环境 | dsh 0.2.2-rc.5（全局 npm）、node 24、go 1.27、git、build-essential、sudo 用户（部署侧账号） |
-| dsh profiles | `core-system`（web :3081）与第二 profile（接入侧，web :3082；实例名部署侧定），模型统一走内网 LLM 网关（Provider 语义；key 在 .env，不入库） |
-| 网络出口 Provider | `net-egress`（kind: network，concepts/provider.md 规则 6）：github 访问=ssh.github.com:443 经代理 CONNECT；运行时实例值（代理地址）只存部署侧，不入公开仓（R-PUB-2） |
-| 私域 SCM | 报告仓（前缀仓群）承载本机相关报告与后续代码 |
+1. 挂载 Scheme、文档库、操作库和独立密钥库，检查实例写权限和单写者锁。
+2. 加载内置首版及实例定义，恢复运行状态，建立文档索引。初始化只补充缺少的引用。
+3. 装配执行通道与 HTTP 路由。就绪检查通过后再接收请求。
+4. 冷启动预算覆盖索引构建和历史恢复。单次 HTTP 超时与累计启动窗口分别设置。运行期间区分连接失败、超时、非成功状态码和业务内容不符。
 
-## 1. 双 profile 分工（A57）
+## 执行隔离
 
-```
-┌────────────────────── 自举机 ──────────────────────┐
-│                                                             │
-│  dsh --profile core-system (:3081)                          │
-│  ┌───────────────────────────────────────────────┐         │
-│  │ 角色：core_system 自举开发者                      │         │
-│  │  跑 developer-system 闭环（A41 core-workflow）：      │         │
-│  │   desc 仓(声明) ⇄ instance 仓(设计/可行性)        │         │
-│  │   ⇄ workservice 仓(代码)                         │         │
-│  │  唯一交付目标：                                    │         │
-│  │   产出/更新「接入 profile 所用的 plugin」   │────────┐│
-│  │   （产物经 developer_system 链：build→gate→digest）│       ││
-│  └───────────────────────────────────────────────┘        ││
-│                                                    产物发布  ▼│
-│  dsh --profile <第二 profile> (:3082)                       │
-│  ┌───────────────────────────────────────────────┐  ┌─────────────┐
-│  │ 角色：内网接入运行时                               │◄─│ core plugin │
-│  │  挂 core plugin（Apply/Event/Workflow/Scheme/权限）│  │ （宿主内）  │
-│  │  开始 onedev + 内网集群纳管（设计已迁              │  └─────────────┘
-│  │  业务侧部署实例仓，私域）                         │
-│  └───────────────────────────────────────────────┘         │
-└─────────────────────────────────────────────────────────────┘
-```
+控制面与执行器使用独立工作目录。按机器 Provider 绑定固定主机身份与授权范围。远端通过受限通道获取任务所需的凭据和文档，不将凭据写入命令行、文档或回执。多个实例不得共用可写状态目录。
 
-分工要点：
-1. **core-system profile = 自举闭环的执行者**：按本系统自己的 developer-system 流程开发 core_system（首个对象=core plugin 本体，A39/A43：core 跑在 dsh plugin 里）。
-2. **唯一交付 = 第二个 profile 的 plugin**：自举的验收不是"写了多少文档"，而是第二 profile 能挂上可用的 core plugin。
-3. **第二 profile（接入侧）= 消费者**：挂上 plugin 后才开始纳管私域 SCM 与内网集群；它自己不参与 core_system 的开发。
-4. 两 profile 权限域隔离（scope：builtin-self-recursive-core vs 业务系统域），互不引用对方的 ConnectorOps——防自举环把业务环境当试验田。
+## 验收
 
-## 2. 自举顺序（bootstrap 之后的第一对实例）
-
-依赖 runtime/bootstrap.md（P9 点火器）完成之后：
-
-```
-T0 Igniter 点火 → SelfRecursiveCore（临时/最小形态）
-T1 core-system profile 上电：developer-system 闭环接管 core_system 三仓
-T2 首个任务：core plugin v0（Apply/Event/Workflow 引擎最小集）
-T3 产物链验证：build→gate→digest→发布（OneDev 报告仓留痕）
-T4 第二 profile 挂载 plugin v0 → onedev/集群纳管（设计=业务侧部署实例仓 docs，K0，私域）
-T5 循环：第二 profile 侧发现的缺陷 → Event → core-system profile 修复 → 新版 plugin → T4 重放
-```
-
-T5 即"唯一目标=更新第二个 profile 插件"的闭环形态；两条 workflow 的触发规则与刹车各自独立（cooldown/预算不共享）。
-
-## 3. install 步骤草案（已执行部分打勾，其余不实施）
-
-- [x] 机器创建（LXC，ubuntu 24.04）
-- [x] 基础环境（dsh/node/go/git）
-- [x] 双 profile 配置与组装验证（--dump-config 通过）
-- [x] 私域 SCM 报告仓建立
-- [ ] core plugin v0 实现（workservice 仓，本次不做）
-- [ ] T1–T5 循环上电
-
-## 4. 可行性分析
-
-| 项 | 评级 | 风险/约束 | 缓解 |
-|---|---|---|---|
-| 双 profile 同机隔离 | ✅ | 进程/端口分离（3081/3082）；数据目录按 profile 天然隔离 | 权限域不互引（§1.4） |
-| 自举依赖 plugin 首版 | ⚠️ 有条件 | core plugin 未实现前，core-system profile 只是普通 dsh 会话（无 Apply/Event 引擎） | 这正是设计先行（R14.2"不开做"）的原因；v0 最小集见 T2 |
-| "唯一交付"的验收判定 | ⚠️ 有条件 | "plugin 可用"需可数据判定（A3） | 验收探针=接入 profile 挂载后能跑通一次 core-workflow 最小循环 |
-| 机器单点 | ⚠️ 有条件 | 一台容器承载自举与接入 | 150G/16G 余量充足（本日已扩容核查）；备份策略进 storage-system 既有设计 |
-| 模型网关依赖 | ⚠️ 低 | LLM 网关不可达则两会话停摆 | 网关健康探针 → Event(warn)；网关路由组先到先得可切换 |
-
-## 5. 审阅标注区
-
-| 标记 | 位置 | 说明 |
-|---|---|---|
-| | | |
+核对进程构建版本、健康响应、登录、工作流引用、会话回传、报告归属以及重启前后的文档和密钥一致性。结果保存在实例运行时。

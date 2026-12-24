@@ -132,24 +132,3 @@ worktree / branch agent / issue-N / commit 规范同一载体：`job` 第 1–3�
 - `LintDeveloperServiceDescFile(path)`——交付前静态自检入口。
 
 语义：三闸齐备=零缺口；op=acceptance 只验③；非 developer 系/空作业=不适用（诚实不越权）；解析失败=显式缺口（不谎称合规）。
-
-### 8.3 本轮发现：在册载体的机读缺陷（档 3，待宿主侧收口）
-
-`examples/developer-system/system.yaml` 把 `job: |-` 写进 flow-map `{op: develop, ..., job: |-}`——yaml.v3 Decoder 判非法（`found character that cannot start any token`）；且文件带 frontmatter 多文档，`serviceJobLookup` 的 `yaml.Unmarshal` 只读首文档 → `spec.ops` 为空 → **作业文本从未注入宿主会话**。即：三闸文本在场，运行时不可消费（同类形态见 `examples/deploy-system/system.yaml`）。lint 对这种载体显式报 `service-desc-parse` 缺口，并用行扫描兜底核对三闸文本，文本在场≠载体合规不混账。
-
-规范形态（供 examples 独占方收口，本文件只给规范不改 examples）：ops 用块序列 + 块标量，避免 flow-map 内 block scalar；保留 frontmatter 则运行时读取须逐文档归并而非 `yaml.Unmarshal` 首文档。
-
-```yaml
-spec:
-  ops:
-    - op: develop
-      job: |-
-        4. build 验证：go build ./... && go vet ./...（有测试再 test），全绿才算完成。
-        5. git add -A && git commit -m "fix: <issue 标题> #<N>"；立即 git push origin agent/issue-<N>，push 失败不得 done。
-        6. 输出结论（做了什么/push 回执/验证证据/阻塞点）+ [decision:done]（阻塞=[decision:blocked]）——push 回执缺失禁 done。
-    - op: acceptance
-      job: |-
-        逐条解释 verification.conditions 并记录命令+输出摘要；全通过 [decision:done]，任一不过 [decision:blocked]。
-```
-
-> 边界：本轮只在 D builtin `system.yaml` docs / 本 impl 文档 / workservice `dev_` 文件落声明与 lint；`examples/**` 与 `service_bridge.go` 不在本 agent 分配范围。宿主侧收口后复跑 `TestLintDeveloperServiceDescRealDeclaration`：当前期望「仅解析缺口一条」，载体修好后应改为零缺口（测试断言需同步翻转）。

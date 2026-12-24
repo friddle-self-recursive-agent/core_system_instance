@@ -8,13 +8,9 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-user-system}]
 
 > 设计，不实现。部署侧实物（LDAP 管理面地址、同步通道、飞书应用凭据）见私域 SCM 报告仓 evidence（A55）。
 
-## 0. 已验证现状（泛化表述）
+## 0. 接入条件
 
-| 事实 | 对设计的影响 |
-|---|---|
-| 部署侧有 ldap 管理面（HTTP API：认证/当前用户两组端点，门户客户端在用） | user-system 的**认证**可走该 API（Provider 形态），不必直连 LDAP 协议 |
-| 部署侧有 LDAP 同步通道（389/636 端口的中转容器在入口宿主） | **目录同步**（用户/组全量+增量）走 LDAP 协议直连该通道 |
-| 飞书已在使用（lark-cli 等工具在现有机器装好，应用凭据存在既有配置侧） | 飞书 Provider 的凭据来源=既有应用，不新造应用 |
+实例声明认证 Provider、目录同步通道、授权范围与凭据引用。认证可通过 LDAP 管理 API 完成，目录同步使用具有最小读取权限的 LDAP 连接。飞书应用通过实例的 Secret 引用凭据。
 
 ## 1. 架构
 
@@ -72,9 +68,3 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-user-system}]
 | 组→role 投影 | ⚠️ 有条件 | LDAP 组语义 vs 权限系统 role 语义不完全对齐（如组嵌套） | 映射表扁平化，嵌套组展开规则写死在 ConnectorOps（幂等、可对账） |
 | 飞书 userid 映射 | ⚠️ 有条件 | 飞书账号与 LDAP 账号名不一致（英文名/花名） | 映射表允许人工绑定修正；未映射不阻塞，只 warn |
 | 凭据管理 | ✅ | 全部 secret 引用（A40），管理面 token/LDAP BindDN/飞书 secret 不入库 | Provider 明文扫描内置 |
-
-## 5. 审阅标注区
-
-| 标记 | 位置 | 说明 |
-|---|---|---|
-| | | |

@@ -101,7 +101,6 @@ corectl loop
 9. **可审计**：事件回执 eventId/dedupKey、CLI 主体、宿主 spawned/already-running 日志三处可对账；`--json` 供自动化。
 10. **不扩权**：v1 不提供审批动作/会话发送命令；下一段落地时仍走既有门控，不开旁路。
 
-终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/rule/rule.md)）。
 
 ## 8. 可行性分析
 

@@ -64,7 +64,7 @@ S7  复跑 S0 → DRIFT_OK 才放行；落锚点日志 {repo, A_SHA, B_SHA, docC
 ## 3. 可观测与接线点
 
 - 控制台文档面（`#/tree` / context face）显示其基线 `docsBaselineCommit=A_SHA` + 回读时间；一眼可判新旧（issue 需求 4）。
-- 探针可挂巡检/四态对账节点：`ReconcileTick` 或 release 前置轮，执行体为既有 op/脚本，不新增 Go/web 路径（本轮只声明契约，未接线）。
+- 探针可挂巡检/四态对账节点：`ReconcileTick` 或 release 前置轮，执行体为既有 op/脚本，不新增 Go/web 路径。
 - 与 devops PLAN 的关系：`D/systems/devops/docs/devops-service-design.md` §6 把  列为 P0 前置；本契约给出「前置怎么做」的机读口径，**不代替主 agent 在宿主上实际 fetch/pull + Apply**。
 - 与姊妹仓同步基线 `[sister-repo-sync-.md](docs.md)` 的关系：本文补的是「发布侧已 push、宿主侧未 pull」反向面；S-5（提交/push/回帖由主 agent 统一）继续遵守。
 
@@ -85,9 +85,6 @@ S7  复跑 S0 → DRIFT_OK 才放行；落锚点日志 {repo, A_SHA, B_SHA, docC
 
 对应  验收 1–4：1（HEAD 与 main 一致、无 behind）= A2+A3；2（DB 有 business-scope 且可渲染）= C+S6；3（故意落后时报警且 Apply 被拒）= A3+A5+A6；4（devops 文档基于最新基线入库）= S7 放行后由主 agent 执行，**本 agent 未执行、不谎称通过**。
 
-## 5. 诚实注记与交接
+## 5. 版本基线
 
-1. 本轮交付=机制契约（本文 + 侧车 + `hostsync_gate.yaml` 模板态声明），**不是宿主修复**；宿主侧的 fetch/pull、business-scope 系列文档 Apply、devops 文档入库由主 agent 执行并复核。
-2. 上线前需装配的落点交主 agent：探针执行体（巡检/workflow 节点）、DB 基线锚点的实际承载位（既有 Doc/ops 记录二选一，避免双源）、控制台 baseline 字段接线。三者未接线前上文命令/字段是契约口径，**不谎称已实现**。
-3. `core_design/` 是 D 仓目录而非独立 git 仓；同步判据按「D 仓 main SHA」统一计量，不另立 core_design  tracked ref。
-4. 终态制：本文只展示契约结果，变更历史只在 git 历史（[rule.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/rule/rule.md)）。
+宿主的 `core_design/` 按其所引用的设计仓提交定位。同步探针、控制台和验收记录共用同一份基线，包含源提交、目标版本及最近一次对账结果。

@@ -39,7 +39,7 @@
 | **L0 宪法** | 不可协商的规则与类型总表 | `core_design rule/`、`core/scheme.yaml`、`principles.md` | 基准 `98` / **刚性保底 `95`**（永不被挤出） |
 | **L1 概念** | 终态概念文档（定义/边界/规则） | `concepts/*.md` | 基准 `80` / 保底 `65` |
 | **L2 运行时设计** | 实现拓扑与机读契约 | `runtime/*.md`、`acceptance/<主题>/*.md` | 基准 `70` / 保底 `50` |
-| **L3 证据** | 验收报告、会话记录、事件聚合 | `SessionLog`、`event_log`、`acceptance/loop-*.md` | 基准 `40` / 保底 `20` |
+| **L3 证据** | 验收报告、会话记录、事件聚合 | `SessionLog`、`event_log`、`VerifyReport` | 基准 `40` / 保底 `20` |
 | **L4 笔记** | 探索结论、临时分析 | `notes/*.md`、`ContextNotes` | 基准 `30` / 保底 `10` |
 
 ### 2.3 模块（module）
@@ -52,17 +52,9 @@
 - **tagRelevance（文档×tag）**：`map<tag, 0-100>`——该文档对每个 tag 的相关度（0–100），检索时参与非对称覆盖计算；由打标产出、第三段 Rerank 更新、人工可改。
 - **tag 亲和矩阵（tag↔tag）**：`affinity[tagA][tagB]`（`0–100`），由共现（同文档/同事件/同会话有效引用）统计 + 时间衰减 + 人工钉住三类信号合成，ConnectOps 周期重算，矩阵版本参与缓存键。
 
-### 2.5 现状盘点与拆分建议（实测体量）
+### 2.5 长文档
 
-| 文档 | 体量 | 建议 |
-|---|---|---|
-| `runtime/console-adoption.md` | **129KB** | **必拆**：按能力族拆 4 篇（`console-adoption-core` / `-capabilities` / `-workspaces` / `-locked`），原文件保留为目录页（索引 + 链接） |
-| `runtime/cored-bridge.md` | **98KB** | **必拆**：按面族拆（`cored-bridge-read` / `-write` / `-apply` / `-events` / `-intake` / `-context`），目录页保留 |
-| `concepts/workflow.md` | 36KB | 可拆（执行模型 / 相位机 / 触发与派发 / 证据），拆前先确认引用面 |
-| `acceptance/console/console-ui.md` | 36KB | 可拆（§11 整改清单独立成册） |
-| 其余 130+ 篇 | ≤24KB | 不拆，按章节 chunk 化即可 |
-
-拆分原则：**拆分只切文件、不切语义**——每篇自带"上级目录页回链"，概念终态不变；拆分后旧锚点（`path#§n`）必须保留重定向表（`docs/redirects.yaml`），否则既有引用全断。
+按稳定章节和引用边界建立索引。默认读取与目标相关的部分，保留定位到全文和指定版本的入口。
 
 ## 3. 索引（DocIndex）
 
@@ -265,11 +257,8 @@ Importance(B) = clamp_{Floor(level)..100}(
 | 总结 Session 执行方式 | **异步后台执行 + 独立审核 Agent 判定 + 人类评论因子** | 异步执行保证主对话零额外延迟；双 Agent + 人类评论因子 + $w_{\text{div}}$ 多样性折扣根治同质任务刷分通胀 |
 | 会话多轮复用 | **复用当前 Session 本身 + 规范化前缀定序** | 保护现代 LLM 的 Prefix KV Prompt Caching |
 
-## 13. 落地顺序（declared-deferred）
+## 13. 依赖失效与交接
 
-1. P0：DocIndex 构建（含四族对象行）+ `context.find`（词法）+ chunk 摘要缓存（无 pack）；
-2. P1：`context.pack`（tagSig+ref+hash）+ 两段会话接入 loop/workflow 节点 + 向量复用（cosine≥0.9）+ 主动失效与 stale 提示；
-3. P2：ctx 面板（session 界面缓存可视+实效控制）+ affinity 定时重算 + 命中率反馈 + 事件入索引；
-4. P3：超大文档拆分（console-adoption / cored-bridge）+ redirects 表。
+按实例、作用域、权限、任务、模板与来源版本隔离缓存。使用来源引用和版本定位受影响的条目。来源变化时直接依赖项失效，其他条目继续复用。排序分数只影响选取顺序。读取时重新校验权限与版本。
 
-> 与 loop 队列的关系：本设计不 enable 任何 workflow；实现作为 loop 队列后续增量（KI-003 → R-9 之后插入），且必须先有索引（P0）再谈 pack。
+模板可拼接全文、摘要、索引或概念提示。执行结束时记录实际读取的版本、验收结果、已完成事项与下一步。派生缓存错误由运行时自动重建。源文档有误时提交修订 Proposal。

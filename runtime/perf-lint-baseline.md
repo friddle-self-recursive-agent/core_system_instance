@@ -50,15 +50,9 @@ checker 接线：core_design `lint/max-file-lines.sh`（type=lint，R-ENG-7）�
 
 启动时**全量装载** rt_* 表族→内存投影（整表替换、确定性）；装载失败=启动拒绝（投影宁拒不降级）。恢复是**投影重建不是账本重放**：账本=event_log/apply_log 不动（审计权威），rt_*=实际投影、可重建、不承担账本职责——与「观测面非账本」口径兼容（ops-log.md §2；dispatch 面既有口径「进程内环有界、重启归零=幂等重入不重复派单」由 rt_* 装载承接后语义不变：恢复的是投影视图，不重放派发动作）。
 
-### 2.4 cored-bridge.md §2 契约增量预告
+### 2.4 读接口
 
-新端点**载荷形态先占位，待实现随行补记**进 §2 读面表（「读面扩展轮随行补记形态」范式维持）：
-
-| 端点 | 占位 |
-|---|---|
-| `GET /v1/snapshot` | 聚合快照面：kinds+对象索引+inbox/runs/tasks/sessions 摘要一次投影（载荷形态待实现随行补记；只读 GET 恒开，非 GET=405） |
-| `GET /v1/stream`（WebSocket） | 快照+JSON Patch（RFC 6902）增量下发（升级握手与 patch 形态待实现随行补记） |
-| `GET /v1/events/{id}` | 单事件详情面（载荷形态待实现随行补记；与 `GET /v1/events` 归档查询面同源分立） |
+快照、事件详情和增量订阅以 [控制面接口](cored-bridge.md) 为准。读接口按调用者权限过滤，增量补丁仅应用于匹配的快照版本。
 
 ## 3. 验收判据收紧（堵「自验自过」）
 
@@ -68,7 +62,7 @@ checker 接线：core_design `lint/max-file-lines.sh`（type=lint，R-ENG-7）�
 2. **截图强制**：UI 轮无截图=该项 unverified 不许 PASS（截图是视觉验证凭据，DOM 断言不替代）。报告侧机械断言已落地：`acceptance/audit/probes/report-audit.mjs`（UI 类 pass 无截图引用/「无图像输入」类豁免话术/截图不在盘 → 强制 unverified，见 acceptance/audit/independence.md §2）。
 3. **端到端点击链路探针**：点按钮→路由跳转→数据出现 **三断言成链**，不许只测 DOM 节点存在。
 4. **清场断言扩到 ops DB**：`l<N>-` 前缀探针对象+心跳行+ApprovalNeeded 孤儿行归零（清场不只清文档面，DB 侧残留同样算脏）。机械断言已落地：`acceptance/audit/probes/cleanup-audit.mjs`（残留正则 `^l[0-9]+-` 归零+approval 孤儿引用+fail-closed：库打不开/无受检表=unverified 不当干净）。
-5. **connectops-code-audit 在 Verify 相位强制执行**并作为出报告前置门（R-TYPE-3：unbound/非空 error findings=不出报告，显式失败不静默放行）。五闸与探针资产的总映射表见 `acceptance/audit/independence.md` §2。
+5. 需要代码审计的工作流显式声明检查节点，并提供仓库、版本和检查项。未绑定执行器、检查失败或证据不匹配时不得标记通过。
 
 ## 4. 可行性与风险
 
@@ -79,6 +73,4 @@ checker 接线：core_design `lint/max-file-lines.sh`（type=lint，R-ENG-7）�
 | `/v1/stream` WS patch | ⚠️ 有条件可行 | 断线重连/降级路径需显式声明（断线回退轮询）；coder/websocket 成熟库兜底（engineering.md §3） |
 | SQLite 读侧优化 | ✅ 可行 | WAL/投影瘦身/索引=经典工程解；列表不取 content 与既有瘦身载荷口径一致 |
 | rt_* 表族落地 | ✅ 可行 | 结构体直投零翻译层；SQLite WAL 单写者既有模式复用；memory 驱动保缺省语义不变 |
-| 验收机械门收紧 | ✅ 可行 | 五条全机械可判；成本=UI 轮须留截图与三断言脚本、Verify 相位接 connectops-code-audit |
-
-终态制：本文档只展示最终结果，变更历史只在 git 历史（runtime/acceptance.md、git log）。
+| 验收机械门收紧 | ✅ 可行 | 五条全机械可判；成本=UI 轮须留截图与三断言脚本、按工作流声明验收节点 |
