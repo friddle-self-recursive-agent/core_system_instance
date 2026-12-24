@@ -18,14 +18,23 @@ spec:
       params: {context: map, repo: string, conventions: map}
       idempotent: false
       job: |-
-        核对目标、授权仓库、基线和验收条件。在隔离工作区实现并测试，返回变更清单、版本与可核验的证据。
-        未获得授权或缺少必要输入时返回 [decision:blocked]。完成时返回 [decision:done]。
+        1. 核对计划项、目标仓库、基线、授权范围和验收条件。
+        2. 按计划项键 N 创建独立工作区与 agent/issue-<N> 分支，保留相对依赖关系。
+        3. 仅在本次授权范围内实施变更，检查差异和影响范围。
+        4. build 验证：/usr/local/go/bin/go build ./... && /usr/local/go/bin/go vet ./...（有 *_test.go 再跑 go test ./...），全绿才算完成；不绿就修到绿，修不动如实报告阻塞点。
+        5. 记录提交版本，执行 git push origin agent/issue-<N>，核对远端分支与版本。基线合入由上游独立处理。
+        6. 缺少授权、检查未通过或 push 失败时，写明阻塞点并返回 [decision:blocked]。push 回执缺失时禁止 [decision:done]。
+        7. 所有检查通过后附上变更清单、验证证据和 push 回执，末行返回 [decision:done]。
     - op: acceptance
       params: {context: map, conditions: "[]map"}
       idempotent: false
       job: |-
-        仅针对目标版本逐项复核条件、实际结果和证据。缺少证据或未通过时返回 [decision:blocked]。
-        全部通过后返回 [decision:done]。
+        验收作业（逐条执行 verification.conditions 并记录证据）。**硬约束（违反即视为未完成）**：
+        1. 禁止过程性叙述（不要出现 "Let's…" "Wait…" "maybe…" 这类自我辩论），只输出执行与结论；
+        2. 最多 6 步；每步格式固定为 `- <condition> | 命令=<cmd> | 结果=<ok|fail> | 证据=<摘要≤120字>`；
+        3. **证据缺失即判 blocked**：拿不到 diff / 命令失败 / 目标不可达，立即输出 [decision:blocked] 并写明缺哪条、缺什么，不要继续找；
+        4. 最后一行必须是 `[decision:done]` 或 `[decision:blocked]`，二者只能出现一个；
+        5. 没有该末行标记视为 blocked（引擎按未完成处理）。
   instances:
     - name: ci
       agentRefs: [agent/ci-repair-agent]
