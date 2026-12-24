@@ -6,8 +6,6 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-storage-system}]
 ---
 # ImplDoc — builtin-storage-system 怎么实现（本机目录存储）
 
-> 2026-11-27 用户裁定：**builtin 就本机存储**。builtin=随 core_system 默认代码带出、跑在本机、零外部依赖（concepts/builtin.md 的定义）；NAS/OSS 是外部基础设施，不是内置概念。旧版"NAS+OSS 三层"作废——那属于部署方接了 nas/oss connector 之后的部署形态，与 builtin 无关。
-
 ## 1. 存储形态：一个本机目录
 
 builtin-storage-system 全部职责 = 管好 storage root 这一个本机目录：
@@ -40,7 +38,7 @@ storage root（本机目录，随实例）
 | `gitfs` | commit/fsck/restore | 文档轨全部操作（本地仓） |
 | 本地目录 op | put/get/head/verify | files/snapshots/templates 四目录统一读写；digest 强校验；快照=WAL checkpoint 后拷贝 |
 
-（v0.8：驱动鉴权一律走 Provider.auth.secret，Credential 概念已删 A40。旧版 `nas-driver`/`oss-driver` 从本系统组成中移除——归 workservice connector 库，部署方可选接入。）
+（驱动鉴权一律走 Provider.auth.secret，Credential 概念已删 A40。旧版 `nas-driver`/`oss-driver` 从本系统组成中移除——归 workservice connector 库，部署方可选接入。）
 
 ## 4. guarantees（怎么保障 Desc 的 acceptance）
 

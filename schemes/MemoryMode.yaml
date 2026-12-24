@@ -1,0 +1,19 @@
+kind: MemoryMode
+builtin: true
+storage: global/memorymodes/<name>.yaml | systems/<s>/memorymodes/<name>.yaml | systems/<s>/instances/<i>/memorymodes/<name>.yaml
+spec:
+    enabled: '!bool'
+    historyTurns: '!int'
+    injectConcepts: ?bool
+    injectRules: ?bool
+    lessonsInChat: ?bool
+    maxChars: '!int'
+    maxDocs: ?int
+    maxLessons: '!int'
+    minRelevance: ?int
+    mode: ?string
+    sources: '[]string'
+    ttlMinutes: '!int'
+    type: ?memory
+    writeback: '!bool'
+designRef: concepts/memorymode.md

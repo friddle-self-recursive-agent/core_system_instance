@@ -1,0 +1,28 @@
+apiVersion: core/v1
+kind: AgentWorkScheme
+metadata:
+    name: default
+    scope: global
+spec:
+    prompt: 依据规则复核输入，列出发现与证据。用 JSON 返回 verdict（done 或 blocked）、summary、filesTouched、lessons，末行单独写一致的 [decision:advance] 或 [decision:blocked]。
+    refDocs:
+        - DesignDoc/cored-builtin/concepts/workflow.md
+    sessionSchemeRef: SessionScheme/global/default
+    stages:
+        s1:
+            action: assemble
+            label: 背景装配
+            outputs:
+                - ContextPack
+        s2:
+            action: execute
+            label: 工作执行
+            outputs:
+                - result
+        s3:
+            action: record
+            label: 产物与交接
+            outputs:
+                - SessionWriteback
+    tools: []
+    type: agentwork

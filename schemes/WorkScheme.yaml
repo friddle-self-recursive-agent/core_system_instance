@@ -1,0 +1,18 @@
+kind: WorkScheme
+builtin: true
+storage: global/workschemes/<name>.yaml | systems/<s>/workschemes/<name>.yaml | systems/<s>/instances/<i>/workschemes/<name>.yaml
+spec:
+    contextTemplate: ?object
+    enabled: ?bool
+    imports: ?[]ref
+    prompt: '!string'
+    providerRefs: ?[]ref
+    refDocs: ?[]ref
+    refRules: ?[]ref
+    refTags: ?[]string
+    sessionSchemeRef: ?ref
+    stages: '!object'
+    tagRules: ?[]string
+    tools: ?[]string
+    type: '!agentwork|agent'
+designRef: concepts/workscheme.md

@@ -4,27 +4,17 @@ docType: ImplDoc
 scope: self-recursive-core
 ownerRefs: [{kind: ServiceDesc, name: self-recursive-core}]
 ---
-# ImplDoc — self-recursive-core 怎么实现
+# 自递归控制面
 
-## how
+cored 读取类型和对象，解析引用，校验写请求并记录事件。自身文档和工作流也由同一套版本与授权机制管理。
 
-| Desc 条款 | 实现 |
-|---|---|
-| Apply 唯一写路径 | cored 内 apply 管线：权限准入→乐观锁→git commit+ops DB 双写（runtime/ops-log.md） |
-| Event 分发 | 内存队列+dedupKey 聚合+dispatch 表路由；死信告警 |
-| Workflow 引擎 | cored 内调度器：触发源合并、backoff、Escalate（runtime/workflow-runtime.md 状态机；预算归 metrics 域暂不做） |
-| Scheme | core/scheme.yaml 载入；启动自检野对象 |
-| 权限系统 | Role/Group 准入（声明序求值）+3 条硬规则内置 |
-| ops DB | SQLite WAL（runtime/ops-log.md §2 六表） |
+## 从变更到下一轮检查
 
-进程结构（v0.7，A39）：**默认 dsh plugin 承接**——core plugin（Apply/Event 分发/Workflow 引擎/Scheme/权限系统/ops DB）跑在 dsh 宿主内；`igniter` 冷启动三步改为：装载 core/ → 起 dsh 宿主（载入 core plugin）→ 消失；`cored` 保留为冷启动入口与调试用途。
+- 文档变更保留路径、基线、提交版本和来源。当前工作树、构建内置版本与在线当前版本分别核对，见[文档版本](../runtime/docs.md)。
+- SystemChannel 记录提交事实。只有命中路由、流程已启用且通过准入才会启动 Run。相同提交不能作为重复执行的依据。
+- [开发循环](../runtime/workflows/core-system-developer-loop-design.md)按证据选择分支，将工作交给子流程。审批、执行、复核各自留下回执。
+- 新结果进入下一轮核对。审批未决、证据不足或分支无匹配时保留原因。任务受理、产出代码、通过验收和发布完成是四个不同判断。
 
-## guarantees（怎么保障）
+## 验证条件
 
-- 写路径串行（单写者队列）+ resourceVersion 乐观锁 → 并发正确性。
-- 每日对账探针（git↔DB↔scheme 三方）→ Goal.A2/A3。
-- 心跳：cored→builtinRoot 双向，断则看门狗重启。
-
-## mapping 备注
-
-代码骨架：core_system_workservice 仓 cmd/cored、cmd/igniter、internal/*。骨架期 Status=Drifting（见 instance.yaml）。
+同一输入可追溯到实际使用的版本。并发修订不会覆盖较新基线。关闭的工作流不会因修改帮助文档而自动打开。单次运行只读取对应派发的产物。

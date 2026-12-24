@@ -1,0 +1,15 @@
+kind: ChatModeScheme
+builtin: true
+storage: global/chatmodeschemes/<name>.yaml | systems/<s>/chatmodeschemes/<name>.yaml | systems/<s>/instances/<i>/chatmodeschemes/<name>.yaml
+spec:
+    contextTemplate: ?object
+    designApply: '!confirm|direct'
+    enabled: ?bool
+    imports: ?[]ref
+    modes: '[]string'
+    refDocs: ?[]ref
+    refRules: ?[]ref
+    sessionSchemeRef: ?ref
+    stages: '!object'
+    type: ?chat
+designRef: concepts/chatmodescheme.md

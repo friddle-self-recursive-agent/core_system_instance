@@ -16,8 +16,8 @@ ownerRefs: [{kind: ServiceDesc, name: devops}]
 | 字段格式对齐 adapter | `scheme.yaml` 的 `ServiceInstance.fields.metricsInfo: "{store: ref, queries: map}"`；与 I 仓 `instance.yaml:24`、`examples/developer-system/instances/ci/instance.yaml:13` 同形 |
 | Status 取 k8s phase | 直接投影 Running/Pending/Failed/Unknown 四相位，不另造状态机；映射与数值投影见 metrics.md §thresholds 1 |
 | 异常告警 reason | 闭集 kebab-case（phase-failed / phase-unknown / service-down / cpu-saturation / memory-saturation / session-not-started-after-grace / runtime-stale），与 Escalate `<reason>` 同形态 |
-| #88 dedup 稳定键 | Escalate dedup=`<workflow>:<reason>`，workflow 固定 `builtin-devops-core`；同因刷新 payload（run 号入列表）不新建 run |
-| #90 10min 宽限 | T0=cored ready 时刻；T0+10min 内 session 未启动不判异常，超时才进 judge A/B |
+|  dedup 稳定键 | Escalate dedup=`<workflow>:<reason>`，workflow 固定 `builtin-devops-core`；同因刷新 payload（run 号入列表）不新建 run |
+|  10min 宽限 | T0=cored ready 时刻；T0+10min 内 session 未启动不判异常，超时才进 judge A/B |
 | SRE 四区 | 运行状态 / runtime / 异常告警 / 资源占用 → 六项 query 的映射见 §mapping |
 | 不改 Go/web | 本轮只落 D 契约 + 本 ImplDoc + 验收清单；装配点列 notes 交主 agent |
 
@@ -60,7 +60,7 @@ metricsInfo:
 | 1 | `metricsinfo/` | 注册 scope=devops 的 MetricsInfo 对象（store + 六 query），接通 `/v1/metrics` 读面 |
 | 2 | `metricsrc/` + `watchsrc/` | 采 k8s phase/readiness/startTime/metrics-server，`scope=devops` + `service/namespace/pod` 标签；status 同时写 `phase` label |
 | 3 | `eventbus/`（MetricThreshold 桥） | 阈值谓词按 metrics.md §thresholds，dedup `<metric>:<window>`；判定在服务侧 |
-| 4 | `patrol/` + `workflow/`（builtin-devops-core judge） | reason 闭集 → `<workflow>:<reason>` Escalate，同因刷新 payload（#88）；10min 宽限锚 cored ready（#90） |
+| 4 | `patrol/` + `workflow/`（builtin-devops-core judge） | reason 闭集 → `<workflow>:<reason>` Escalate，同因刷新 payload；10min 宽限锚 cored ready |
 | 5 | `scheme/` | 解析 `metricsInfo.store` ref 到 devops scope；禁改 `core/scheme.yaml` |
 | 6 | `apiserver/` | `/v1/metrics` 与 `/v1/metrics/query` 的 scope=devops 过滤生效 |
 | 7 | `D/systems/devops/system.yaml`（未获授权改） | `docs:` 追加 `docs/metrics.md` 以纳入 DocIndex / Apply |

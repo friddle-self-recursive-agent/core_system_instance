@@ -16,7 +16,7 @@ spec:
   minLevel: info                          # debug|info|warn|error|fatal，低于下限不投
   quietHours: {from: "23:00", to: "07:00"}   # 窗口内只留 error|fatal
 status:
-  updatedAt: "2026-12-06T08:00:00Z"
+  updatedAt: "2000-01-01T00:00:00Z"
 ```
 
 ## 反例

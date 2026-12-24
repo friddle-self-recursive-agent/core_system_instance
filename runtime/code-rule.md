@@ -39,7 +39,7 @@ labels: {tier: runtime}
 
 ## 5. 提交纪律
 
-1. 提交信息=`类型(域): 一句话`，body 带裁决锚（日期+裁决词）与实证（run id/探针输出）。
+1. 提交信息=`类型(域): 一句话`，body 带判定锚（日期+判定词）与实证（run id/探针输出）。
 2. 文档改动与代码改动同 commit（形态同源不劈叉）；scheme.yaml 单独 commit 且先 parse。
 3. push 前本地门：`go test`/`npm test` + `tools/docs-lint/` 全绿；红不许 push。
 4. md5 相同/去抖窗口命中=幂等跳过（替换部署序列契约 concepts/cli.md §11，参考实现 workservice `deploy/selfupdate_core.sh`，默认 dry-run）。

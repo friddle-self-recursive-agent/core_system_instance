@@ -1,0 +1,17 @@
+apiVersion: core/v1
+kind: MemoryScheme
+metadata:
+    name: default
+    scope: global
+spec:
+    enabled: true
+    historyTurns: 6
+    maxChars: 5000
+    maxLessons: 5
+    sources:
+        - history
+        - CtxCache
+        - session_writeback
+    ttlMinutes: 10080
+    type: memory
+    writeback: true

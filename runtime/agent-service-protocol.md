@@ -18,9 +18,9 @@ ServiceAgent（一个 Service 一个）
    │    - 一意图=一逻辑 Session；多轮对话始终复用本 Session（保 Prefix KV Cache）
    │    - 按需触发任务缓存 + 动态增量更新（JIT）；记录真实引用归因轨迹
    │    - 回报：report(result) + Status 回写 + SessionClosed 事件（立即返回，零主链路等待）
-   │ ④ 【第三段：总结与演化 Session（异步后台段 + 独立审核 Agent 裁决）】
+   │ ④ 【第三段：总结与演化 Session（异步后台段 + 独立审核 Agent 判定）】
    │    - 异步复盘：不合理处提 Proposal（先查重 Relevance ≥ 85）+ 正向归因补缓存 + 防刷分 Rerank
-   │    - 经另一独立审核 Agent（Judge Agent）+ 界面人类评论因子（humanScore）裁决通过后 Apply
+   │    - 经另一独立审核 Agent（Judge Agent）+ 界面人类评论因子（humanScore）判定通过后 Apply
    ▼
 Service 文档域（SQLite docs DB 权威 + 定时导出 Git：Goal/Rule/ImplDoc/…/Memory/Ref + CtxCache）
 ```

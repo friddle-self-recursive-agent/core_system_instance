@@ -1,0 +1,18 @@
+kind: AgentWorkScheme
+builtin: true
+storage: global/agentworkschemes/<name>.yaml | systems/<s>/agentworkschemes/<name>.yaml | systems/<s>/instances/<i>/agentworkschemes/<name>.yaml
+spec:
+    contextTemplate: ?object
+    enabled: ?bool
+    imports: ?[]ref
+    prompt: '!string'
+    providerRefs: ?[]ref
+    refDocs: ?[]ref
+    refRules: ?[]ref
+    refTags: ?[]string
+    sessionSchemeRef: ?ref
+    stages: '!object'
+    tagRules: ?[]string
+    tools: ?[]string
+    type: '!agentwork|agent'
+designRef: concepts/agentworkscheme.md

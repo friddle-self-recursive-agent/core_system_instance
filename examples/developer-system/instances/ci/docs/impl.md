@@ -11,7 +11,7 @@ ownerRefs: [{kind: ServiceInstance, name: developer-system/ci}]
 | 声明能力 | 实现 | 驱动 |
 |---|---|---|
 | 代码托管（capabilities: scm） | WorkService `gitlab-prod` | gitlab-driver v1.2 |
-| 构建执行（capabilities: ci-execute） | WorkService `jenkins-prod` | jenkins-driver v0.9 |
+| 构建执行（capabilities: ci-execute） | WorkService `jenkins-prod` | jenkins-driver |
 | 构建触发 | gitlab webhook → jenkins job 模板 `oncommit-main` | gitlab-driver/jenkins-driver |
 
 ## mapping（声明→实现对照）

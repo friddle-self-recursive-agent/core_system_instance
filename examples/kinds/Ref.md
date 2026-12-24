@@ -17,7 +17,7 @@ spec:
   ttl: 30m
 status:                                   # 解析器回写
   lastResolution:
-    at: "2026-12-06T08:00:00Z"
+    at: "2000-01-01T00:00:00Z"
     by: resolver
     value: "prometheus.prod:9090"
     cacheTtl: 30m

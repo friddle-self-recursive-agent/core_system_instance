@@ -15,7 +15,7 @@ spec:
   boundBy: igniter                        # igniter/console/agent——审计留痕
 status:
   active: true
-  boundAt: "2026-12-06T08:00:00Z"
+  boundAt: "2000-01-01T00:00:00Z"
   revokedAt: null                         # 撤销置时间戳，不删行（审计回链）
 ```
 

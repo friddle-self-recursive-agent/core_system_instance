@@ -16,7 +16,7 @@ spec:
     - {op: issue.list, args: {state: open}, outcome: "3 items"}
   origin:
     sessionRef: session/abc123
-    cachedAt: "2026-12-06T08:00:00Z"
+    cachedAt: "2000-01-01T00:00:00Z"
   cachePolicy:
     ttl: 30d
     invalidateOn: {providerVersionChange: true}

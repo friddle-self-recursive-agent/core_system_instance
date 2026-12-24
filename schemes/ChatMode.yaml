@@ -1,0 +1,15 @@
+kind: ChatMode
+builtin: true
+storage: global/chat-modes/<name>.yaml | systems/<s>/chat-modes/<name>.yaml
+spec:
+    capabilities: '{doc-edit: ?bool, task-create: ?bool, credential-input: ?bool}'
+    designRef: ref
+    enable: '!bool'
+    mode: '!talk|direct|task|doc-edit|debug|install'
+    prompt: ?string
+    refDocs: ?[]ref
+    refRules: ?[]ref
+    route: ?prompt|fixed (=prompt)
+    title: ?string
+    tools: ?[]string
+    workflows: ?[]ref

@@ -1,7 +1,7 @@
 # Context 运行时设计 —— 内置 RAG（Tag 核心 / 0–100 全局相关性 / 按 Tag 分片缓存 / 三段式会话与自演化）
 
 > 概念见 [concepts/context.md](../../core_design/concepts/context.md)（R-CTX-1..8）；本文是它的机读落地口径：tag 模型、0–100 全局相关性公式 `Relevance(A,B)`、防同质刷分 Importance 算法（含人类评论因子与独立审核 Agent）、按 Tag 细粒度触发的 `TagCtxShard` 缓存（容量与提取大小双可调）、三段式 Session（侦察段→执行段自复用→异步总结演化段）、按相关性阈值抑制重建、接口面与验收判据。
-> 用户裁决（2026-11-26）：**tag 是 RAG 核心**；**全系统分数统一 0–100**（`importance`、`tagRelevance`、`affinity`、`humanScore`、事件 `importance` 与全局相关性函数 `Relevance(A,B) ∈ [0,100]`）；**三段式 Session**（①第一段侦察：预插基础命令+目录 Index，按 Tag 触发 `TagCtxShard` 缓存分片，仅对差量 Tag 拉取 Tag/TagRule/四族/Event/**近期相关 Session**；②第二段执行：**会话自复用保 Prefix KV Cache** + 触发任务缓存 + JIT 增量更新；③第三段总结：**天然异步**，执行提 Proposal / 正向归因补缓存 / 防刷分 Rerank，产出**必须经另一独立审核 Agent 裁决 + 界面人类评论因子**）；**`CtxCache` 容量与单次提取大小均可动态调整**；**`DocApplied` 仅对 `Relevance(UpdatedDoc, B) ≥ rebuildThreshold` 触发重建**（降低关联文档重建雪崩）。
+> **tag 是 RAG 核心**；**全系统分数统一 0–100**（`importance`、`tagRelevance`、`affinity`、`humanScore`、事件 `importance` 与全局相关性函数 `Relevance(A,B) ∈ [0,100]`）；**三段式 Session**（①第一段侦察：预插基础命令+目录 Index，按 Tag 触发 `TagCtxShard` 缓存分片，仅对差量 Tag 拉取 Tag/TagRule/四族/Event/**近期相关 Session**；②第二段执行：**会话自复用保 Prefix KV Cache** + 触发任务缓存 + JIT 增量更新；③第三段总结：**天然异步**，执行提 Proposal / 正向归因补缓存 / 防刷分 Rerank，产出**必须经另一独立审核 Agent 判定 + 界面人类评论因子**）；**`CtxCache` 容量与单次提取大小均可动态调整**；**`DocApplied` 仅对 `Relevance(UpdatedDoc, B) ≥ rebuildThreshold` 触发重建**（降低关联文档重建雪崩）。
 
 ## 1. 目标与不变量
 
@@ -10,7 +10,7 @@
 不变量（任何实现不得破坏）：
 
 1. **文档权威唯一**：索引/摘要/缓存全是派生物，可丢弃可重建；原文（SQLite `docs DB` 权威 + 定时导出 Git）永远是权威。
-2. **第一段侦察零副作用、第三段总结异步且双 Agent 审校**：第一段检索/压缩不写对象；第三段总结异步后台运行，产出的 Rerank / 缓存更新 / Proposal 草案必须经**另一独立审核 Agent（Judge Agent）**裁决通过后才可 Apply。
+2. **第一段侦察零副作用、第三段总结异步且双 Agent 审校**：第一段检索/压缩不写对象；第三段总结异步后台运行，产出的 Rerank / 缓存更新 / Proposal 草案必须经**另一独立审核 Agent（Judge Agent）**判定通过后才可 Apply。
 3. **不漏**：检索为空或索引缺失时必须显式降级（按 path 直读 + 报告标注 `degraded:true`），不得静默返回空。
 4. **可审计**：每次 pack 产 `{query, tagSig, shardsHit[], deltaSearched[], chunks[], tokens, provenance}` 记录，可回放命中了哪些 `TagCtxShard`、差量侦察了哪些 Tag。
 
@@ -151,7 +151,7 @@ Importance(B) = clamp_{Floor(level)..100}(
   - 切成 `TagCtxShard[tagType:tag]` 后，任务需要 `{domain:workflow, mech:dedup, surface:console}` 时，已有的 `domain:workflow` 和 `mech:dedup` 分片**100% 立即触发缓存命中**，第一段侦察只需查剩下的 `surface:console` 差量！
 - **按相关性阈值抑制重建（防写放大雪崩）**：`DocApplied` 发生时，计算 $\text{Relevance}(D_{\text{updated}}, B) \in [0, 100]$——**仅当 $\text{Relevance} \ge \theta_{\text{rebuild}}$（缺省 75，可通过调整相关度算法与阈值控制）时才标 `stale:true` 并触发 `invalidate + prewarm`**。
 
-## 7. 三段式 Session（侦察段 → 执行段自复用 → 异步总结演化段 + 独立 Agent 裁决）
+## 7. 三段式 Session（侦察段 → 执行段自复用 → 异步总结演化段 + 独立 Agent 判定）
 
 ```text
 任务/意图触发（workflow 节点 / loop 轮次 / intake / console 会话）
@@ -175,7 +175,7 @@ Importance(B) = clamp_{Floor(level)..100}(
   │      ④ 记录真实引用轨迹：used_effective / queried_irrelevant / missed_in_phase1
   │      ⑤ 任务完成立即返回响应，并发出 SessionClosed 事件（零主链路等待）
   │
-  └─► 【第三段：总结与演化 Session（异步后台段 + 独立审核 Agent 裁决）】
+  └─► 【第三段：总结与演化 Session（异步后台段 + 独立审核 Agent 判定）】
          由 SessionClosed 异步启动，总结 Agent 产出三项候选草案：
          ① 不合理处提 Proposal（有门槛+先查重）：
             仅当遇到真实阻塞/规则冲突/文档与代码实测不一致（带 ref+hash 证据）时起草；
@@ -187,7 +187,7 @@ Importance(B) = clamp_{Floor(level)..100}(
          ③ 防刷分 Rerank：
             局部调 tagRelevance(doc, tag)；全局 Importance(doc) 叠加跨任务多样性折扣 w_div
          ▼
-         【独立审核 Agent（Judge Agent）+ 界面人类评论因子（humanScore）裁决闸门】
+         【独立审核 Agent（Judge Agent）+ 界面人类评论因子（humanScore）判定闸门】
          - 总结草案不直接 Apply！必须由另一独立审核 Agent 校验归因证据与同质任务相关性；
          - 结合界面审核时的人类评论/评分因子（humanScore 0-100），审核通过后才正式 Apply 入库。
 ```
@@ -206,7 +206,7 @@ Importance(B) = clamp_{Floor(level)..100}(
 | `PATCH /v1/context/cache/config` | 动态调整 `CtxCache` 容量（`cachePoolMaxTokens / shardMaxTokens / defaultTakeMaxTokens / rebuildThreshold`）（写面门控） |
 | `DELETE /v1/context/cache/{key}` | 手动失效该分片/条目（写面门控） |
 | `PATCH /v1/context/cache/{key}` | 改 TTL / `expiresAt` / 界面人类审核评分 `humanScore (0-100)`（写面门控） |
-| `POST /v1/context/evolution` | 第三段异步总结提交演化草案 `{session, attribution: {usedEffective[], queriedIrrelevant[], missedInPhase1[]}, rerankCandidates[], draftProposals[]}` → 交由独立审核 Agent（Judge Agent）裁决后生效（写面门控） |
+| `POST /v1/context/evolution` | 第三段异步总结提交演化草案 `{session, attribution: {usedEffective[], queriedIrrelevant[], missedInPhase1[]}, rerankCandidates[], draftProposals[]}` → 交由独立审核 Agent（Judge Agent）判定后生效（写面门控） |
 
 权限域：`core/context`（读=所有已认证主体；cache 配置/失效/人类评分/evolution 提交=agent 自身会话、审核 Agent 或 admin）。
 
@@ -228,7 +228,7 @@ Importance(B) = clamp_{Floor(level)..100}(
 | `affinity` | 定时（缺省 6h） | 共现统计 + 时间衰减 + 人工钉住 → 新矩阵版本（0–100） | 是（同版本不重写） |
 | `invalidate` | DocApplied | 计算 `Relevance(UpdatedDoc, B)`，**仅对 `≥ rebuildThreshold(75)` 的分片/文档标 stale 并触发重建** | 是 |
 | `prewarm` | 局部失效后 | 重建受影响的高相关 `TagCtxShard` 与 L0/L1 常驻摘要 | 是 |
-| `summarize-judge` | `SessionClosed`（异步） | 启动第三段总结 Agent 产出归因/Rerank/Proposal 草案 → 交独立审核 Agent 裁决后入库 | 是（按 sessionId 幂等） |
+| `summarize-judge` | `SessionClosed`（异步） | 启动第三段总结 Agent 产出归因/Rerank/Proposal 草案 → 交独立审核 Agent 判定后入库 | 是（按 sessionId 幂等） |
 
 ## 10. 事件侧（与 context 共用 0–100 因子）
 
@@ -251,7 +251,7 @@ Importance(B) = clamp_{Floor(level)..100}(
 | C8 | 会话自复用保 KV Cache | 同一 Session 多轮对话前缀一致、复用本会话上下文，中途可增量触发任务缓存 |
 | C9 | 第一段拉取近期 Session | 第一段侦察检索结果包含四族对象 + 近期关联 Event + **近期相关 Session** |
 | C10 | 第三段异步总结 + 正向归因 | 第二段结束立即返回；后台异步产出 `used_effective / queried_irrelevant / missed_in_phase1` 归因并补 Tag 入 `TagCtxShard` |
-| C11 | 防同质刷分 + 独立 Agent 裁决 + 人类评论因子 | 连续 5 个高相关同质任务（`Relevance=90`）不抬升全局 `importance`（经 $w_{\text{div}}$ 折扣）；总结草案未经独立 Judge Agent 审核不得生效；UI 录入 `humanScore` 后锚定生效 |
+| C11 | 防同质刷分 + 独立 Agent 判定 + 人类评论因子 | 连续 5 个高相关同质任务（`Relevance=90`）不抬升全局 `importance`（经 $w_{\text{div}}$ 折扣）；总结草案未经独立 Judge Agent 审核不得生效；UI 录入 `humanScore` 后锚定生效 |
 | C12 | 提案门槛与先查重 | 无冲突/阻塞证据时不提 Proposal；与既有 Proposal/Doc `Relevance ≥ 85` 时自动合并补充、不重复建单 |
 | C13 | 装配面 tag 限制 | 任一 pack 的 tagSig 满足每 tagType ≤5、总计 ≤20 |
 | C14 | loop-next 压缩条目 | loop 轮 pack 含 loop-next 摘要，ref+hash 可展开回散文原文 |
@@ -262,7 +262,7 @@ Importance(B) = clamp_{Floor(level)..100}(
 |---|---|---|
 | 缓存触发粒度 | **按单 Tag 分片（`TagCtxShard`）+ 非对称覆盖率（Tversky $\ge 90$）** | 取代脆弱的整包 Cosine $\ge 0.9$，单 Tag 粒度最细、最易触发缓存，且支持按 `takeBudget` 灵活切片 |
 | 文档更新重建范围 | **按 `Relevance(UpdatedDoc, B) ≥ rebuildThreshold` 阈值过滤** | 靠调整相关度算法分值与阈值降低相关文档重建，阻断写放大雪崩 |
-| 总结 Session 执行方式 | **异步后台执行 + 独立审核 Agent 裁决 + 人类评论因子** | 异步执行保证主对话零额外延迟；双 Agent + 人类评论因子 + $w_{\text{div}}$ 多样性折扣根治同质任务刷分通胀 |
+| 总结 Session 执行方式 | **异步后台执行 + 独立审核 Agent 判定 + 人类评论因子** | 异步执行保证主对话零额外延迟；双 Agent + 人类评论因子 + $w_{\text{div}}$ 多样性折扣根治同质任务刷分通胀 |
 | 会话多轮复用 | **复用当前 Session 本身 + 规范化前缀定序** | 保护现代 LLM 的 Prefix KV Prompt Caching |
 
 ## 13. 落地顺序（declared-deferred）

@@ -9,7 +9,7 @@
 
 ## 0. 归属
 
-**派生对象**（2026-12-09 用户裁决）：读侧投影非概念/非文档对象，本文随实现文档放实例仓；概念仓不收派生对象。
+**派生对象**：读侧投影非概念/非文档对象，本文随实现文档放实例仓；概念仓不收派生对象。
 
 ## 1. 定义
 
@@ -101,7 +101,7 @@ report:
 11. **可复现**：同窗口 + 同候选指纹 + 同生成器版本，条目集合与排序稳定（LLM 文本可不同，但不得增删 critical / high）。
 12. **实际收敛口径（对齐 P3 Level-triggered，防待办无限堆积）**：关注报告、待审区与收件箱（`/v1/inbox`）**只投影当前仍未收敛的实际项**——Workflow run 已离开 `AwaitingApproval`（进入 `running`/`converged`/`failed`/`canceled`）、Proposal 已离 `submitted`、草稿已 Apply/弃稿、或 `Escalate` 已被确认归档/对应会话已终结时，**立即退出待处理队列**，仅保留在历史事件/审批审计流中；严禁把只增不减的 append-only 历史事件条数直接显示为「待你处理」。
 
-终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](../rule/rule.md)）。
+终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/rule/rule.md)）。
 
 ## 7. 可行性分析
 
@@ -117,7 +117,3 @@ report:
 | 生成器与前端双源 | ⚠️低 | 前端自行拼报告 | 报告在服务端生成；前端只渲染结构；数据来源行钉死 |
 
 **结论：可行。零新机制——读侧派生 + 既有 Provider（LLM）+ ctx 装配 + ops DB 缓存；最坏退化=规则模板报告，界面不空白。**
-
-## 8. 待决问题
-
-见 [open-questions.md#attention（关注报告）](../open-questions.md#attention关注报告)（条数阈值 / 缓存粒度与 TTL / clear 窗口三项）。

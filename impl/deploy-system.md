@@ -6,16 +6,14 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-deploy-system}]
 ---
 # ImplDoc — builtin-deploy-system 怎么实现（本地启动）
 
-> 2026-11-27 用户裁定：**builtin deploy 就是本地启动**——装在本机、启停本机服务、本机回滚。多渠道（集群/宿主/CI）=workflow 节点绑定变体（部署侧事），不是本 builtin 的一部分；本体零部署锚点。
-
-## 0. 三档审计（2026-11-29 重启波，文档↔W/I 代码证据）
+## 0. 三档审计
 
 判档口径：🟢=W 有可执行代码且带单测锚；🟡=通用机制/声明面在位，deploy-system 专属接线缺；
 🔴=仅文档声明或 grep 零命中。证据均为工作树现读（不依赖已撤销的历史提交）。
 
 | 条款 | 文档出处 | W/I 代码证据（grep 现读） | 档 | 本轮处置 |
 |---|---|---|---|---|
-| install 全程询问留痕（TemplateFound→ApprovalNeeded→确认后装） | goal A1；runtime/install-service.md | W `connectors/dsh/dsh.go:42` `ErrApprovalNeeded` + `internal/intake/intake.go:615` 高危自产 ApprovalNeeded；但 `TemplateFound` 在 W **零命中** | 🟡 | 通用审批闸复用；install 专属链留 §8（与 issue#98 同族） |
+| install 全程询问留痕（TemplateFound→ApprovalNeeded→确认后装） | goal A1；runtime/install-service.md | W `connectors/dsh/dsh.go:42` `ErrApprovalNeeded` + `internal/intake/intake.go:615` 高危自产 ApprovalNeeded；但 `TemplateFound` 在 W **零命中** | 🟡 | 通用审批闸复用；install 专属链留 §8（与  同族） |
 | 安装幂等（同模板重装=no-op） | goal A2 | W `deploy/selfupdate_core.sh` md5/去抖（部署侧脚本，G4 独占）；引擎侧 get-then-apply no-op 零命中 | 🟡 | 新增 `version` op 作回读去抖锚（§7） |
 | 失败三段 undo（镜像/配置/服务） | goal A3；runtime/delete-service.md | W `connectors/connector.go:27` `Undo` 契约 + `internal/repository/h5_lint.go` rollback 声明闸；无 install undo 执行器 | 🟡 | 回滚策略声明落到 D `deploy-design.md` §rollout；执行器属引擎侧后续 |
 | 纳管登记 + finalizer 注入 | goal A4 | W `internal/workservice/workservice.go:49` 以 tools 成对 cleanup op **代替**系统级 Finalizer；postInstall 自动登记零命中 | 🟡 | 概念口径对齐 how 表 / guarantees；自动登记为后续接线项，不谎报 |
@@ -23,8 +21,8 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-deploy-system}]
 | install-workflow watch [InstallRequested,TemplateFound] | system.yaml:15 | 事件类型与 workflow 引擎在位；`install-workflow` 对象在 I/W 零命中 | 🔴 | 仅声明面；本波不建 workflow 对象（引擎侧范围） |
 | deploy/restart 作业定义在 ServiceDesc，节点只声明 service+op | I `examples/deploy-system/system.yaml:18-26` | W `cmd/cored/service_bridge.go:209` `serviceJobLookup` + `internal/workflow/serviceexec.go` 启动投影 | 🟢 | 无需改动（注：I 样例 YAML 块标量写在流映射内，解析会失败——见 §9 交接） |
 | 健康探针：部署/重启后独立复核 | impl §5/§6；I 样例 job 第 4 步 | W 原有 `connectors/http` 只有通用 `probe`；`healthprobe` 形态 W/I 零命中 | 🔴→🟢 | 新增 W `connectors/deployhealth`（§7）+ D `deploy-design.md` 声明 |
-| 版本可见：部署结论带回读版本 | 自更新声明面（sister-repo-sync #41） | W `deploy/selfupdate_core.sh` 读 commit（G4 独占）；无 deploy op 的版本回读 | 🔴→🟢 | 新增 `version` op（§7）+ `web_deploy_status.js` 读面（§9） |
-| fork-bind 询问（issue#98 同族） | goal A1 的询问族；runtime/install-service.md §模板 fork | W/I `fork-bind` 形态零命中；仅 `fork` 作"模板生态/dsh 兜底"出现 | 🔴 | 契约与同族判定记 §8；专属接线交审批/workflow 侧 |
+| 版本可见：部署结论带回读版本 | 自更新声明面（sister-repo-sync ） | W `deploy/selfupdate_core.sh` 读 commit（G4 独占）；无 deploy op 的版本回读 | 🔴→🟢 | 新增 `version` op（§7）+ `web_deploy_status.js` 读面（§9） |
+| fork-bind 询问（同族） | goal A1 的询问族；runtime/install-service.md §模板 fork | W/I `fork-bind` 形态零命中；仅 `fork` 作"模板生态/dsh 兜底"出现 | 🔴 | 契约与同族判定记 §8；专属接线交审批/workflow 侧 |
 | 部署 channel 声明 | impl §5（原为散文表格） | 原无机读声明；DeployDesign docType 已在 scheme 注册但零实例 | 🔴→🟢 | 新增 D `deploy-design.md`（envs/rollout 两节）+ system.yaml docs 引用 |
 
 ## how
@@ -48,7 +46,7 @@ deploy-system 自己不装自己（bootstrap 负责）；它管的第一个真�
 
 ## 5. 渠道=部署侧变体（非内置）
 
-builtin 本体只有本地启动。多渠道是 workflow 节点绑定变体的应用（同一通用抽象，见 impl/developer-system.md §0）：业务的部署方式=其 ServiceDesc 的 **DeployDesign.envs 声明**，deploy-system 按 Ref 调 ConnectorOps，渠道实现可换（换=改 Ref 指向，不改业务声明）。**2026-11-29：渠道类型词表与健康/版本/回滚/询问闸已从本散文表收口为机读声明**——权威=D `systems/builtin/deploy-system/deploy-design.md`（`## envs` / `## rollout`），system.yaml 已加 `docs: [deploy-design.md]`；下表保留作人类导读，具体绑定值仍属部署侧私域。渠道类型词表（泛化机制，供部署侧变体绑定）：
+builtin 本体只有本地启动。多渠道是 workflow 节点绑定变体的应用（同一通用抽象，见 impl/developer-system.md §0）：业务的部署方式=其 ServiceDesc 的 **DeployDesign.envs 声明**，deploy-system 按 Ref 调 ConnectorOps，渠道实现可换（换=改 Ref 指向，不改业务声明）。**：渠道类型词表与健康/版本/回滚/询问闸已从本散文表收口为机读声明**——权威=D `systems/builtin/deploy-system/deploy-design.md`（`## envs` / `## rollout`），system.yaml 已加 `docs: [deploy-design.md]`；下表保留作人类导读，具体绑定值仍属部署侧私域。渠道类型词表（泛化机制，供部署侧变体绑定）：
 
 | 渠道类 | 载体（泛化） | ops（幂等契约） | 适用业务形态 |
 |---|---|---|---|
@@ -94,9 +92,9 @@ probes:
 versionArgv: [dsh, --version]
 ```
 
-## 8. fork-bind 询问 = issue#98 同族（现状与接线边界）
+## 8. fork-bind 询问 =  同族（现状与接线边界）
 
-R1.4 安装流程「TemplateFound → 询问 → 安装」与 issue#98 的 fork-bind 询问是**同一族**：
+R1.4 安装流程「TemplateFound → 询问 → 安装」与  的 fork-bind 询问是**同一族**：
 两者都在"发现一个外部候选（模板 / fork）→ 改变本机或本仓绑定"之前卡一道人审，
 判定词都用 `ApprovalNeeded`，获用户确认才执行，且询问与答复全程留痕。
 
@@ -131,9 +129,9 @@ R1.4 安装流程「TemplateFound → 询问 → 安装」与 issue#98 的 fork-
 - install-workflow 对象、postInstall 自动登记、TemplateFound/fork-bind 专属审批接线、真实 systemctl
   执行与实际重启均**未做**（本 agent 不执行 restart；同 cgroup 重启会杀死会话）。
 
-## 10. fork/rebind 契约（issue#98，2026-11-29 批次7 追加）
+## 10. fork/rebind 契约（批次7 追加）
 
-本节为 2026-11-29 批次7 **追加节**，不动 §0–§9 既有正文；权威形态=D `systems/builtin/deploy-system/forkbind_contract.md`
+本节为 批次7 **追加节**，不动 §0–§9 既有正文；权威形态=D `systems/builtin/deploy-system/forkbind_contract.md`
 （docType=ForkBindContract），本节记实现侧怎么对上、以及本仓新增的声明文件。
 
 ### 10.1 契约要点（与 §8 的关系）

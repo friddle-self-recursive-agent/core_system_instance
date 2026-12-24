@@ -1,24 +1,3 @@
-# daily-page-audit —— 每天一次全站功能页面审计 → 设计不满足项触发开发流程修复并验证。
-#
-# 2026-12-03 用户令（按会话方式提出，此处落为声明）：
-#   「用 timer 每天审计一次所有功能页面。其中设计不满足要求的触发 builtin-devops-core
-#     进行修复并验证。」
-#
-# 定位：这是**审计触发面**，不是开发流程本体——修复与验证一律引用 `builtin-devops-core`
-# （§1.4 子 workflow 引用，entryNode: developer-system），本 workflow 只负责
-# 「枚举页面 → 逐页判设计符合度 → 汇总不满足项 → 引用修复」。
-#
-# 为什么引用 developer-system 而不是 doc-apply：审计产物是「哪几页不满足、差在哪」，
-# 已经等价于写入后的修复要点（doc-apply 的活已在本链 triage 节点完成），再进 doc-apply
-# 会要求 planItem 上下文（fanout 锚）而缺席——从开发节点切入语义与实际上下文都对得上。
-#
-# 判据来源（设计符合度不是轮脑袋）：
-#   ① 设计文档：WorkflowDesign / ImplDoc / 各 system 的 desc·goal（页面契约段）；
-#   ② 设计图：设计文档内嵌图 / docs/**/design/ 同名屏图（R-DIM-1 配对口径）；
-#   ③ 实拍：chrome-driverless（127.0.0.1:9223）逐屏截图（R-DIM-2 证据口径）；
-#   ④ 判定：VLM 逐项 ok|fail + 理由 + 可指认证据（R-DIM-3），fail 即「不满足要求」。
-# 页面清单来源=控制台路由表（web/src/main.js routes）+ 各 scope 声明的页面（system.yaml
-# pages 段），两者并集去重——**不手写页面清单**（新增页面自动纳入，否则审计永远漏新页）。
 apiVersion: core/v1
 kind: Workflow
 metadata:
@@ -82,7 +61,6 @@ spec:
       - {id: design-image, kind: agent, title: "设计图像认证（设计图 vs 实拍逐屏 VLM 比对）", command: "certify-design-image", required: true}
   phases:
     - {name: enumerate-pages, phase: Idle,        title: "1. 枚举功能页面（控制台路由表 + 各 scope 声明页面并集）", unit: agent, executor: dsh, op: enumerate-pages, outputs: [PlanDoc], entryEvents: [LoopRequested]}
-    # 交付物=VerifyReport 对象（2026-12-04 用户令：输出契约进 scheme，不再裸 JSON）——
     # 形状由 core/scheme.yaml 的 kind: VerifyReport 校验；模板=VerifyReport/global/builtin-verify-report。
     # 执行面=引擎内置动作 page-audit（nodeExecute builtin）：起 chrome-headless-shell（CDP）→逐路由
     # 截图+量化指标→规则判定（白屏/溢出/裁切/小字/运行时报错）+VLM 判定（设计符合度）→VerifyReport 入库。

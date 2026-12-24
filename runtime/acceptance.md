@@ -24,7 +24,7 @@ dev-delivery loop：… → Execute（build/test/lint）→ Verify → Report
 | 去向 | `acceptance/loop-<seq>.md`（**运行时临时文档，gitignore，永不提交**，R-PUB-3）+ ops DB 相位流水 |
 | 语义 | 版本记录是对账锚点：按版本可复查"这轮改了什么、验了什么、过没过" |
 
-**目录分层（2026-11-26 用户裁决，R-PUB-3 分层例外）**：
+**目录分层**：
 
 | 路径 | 内容 | 入库 |
 |---|---|---|
@@ -88,7 +88,7 @@ next: <下一轮建议>
 
 workflow override 的默认验收报告标准=本节：dev-delivery override 尾节点（notify-report）产出的报告必须满足以上格式与截图要求。
 
-## 9. 人工接管判定（handoff gate，2026-11-24 用户裁决）
+## 9. 人工接管判定（handoff gate）
 
 目的：该用户决策/改需求/定稿文档时，**系统不代做**——在对应循环收尾处显式判定并移交，用户在 core-agent 控制台上执行需求与更新文档。
 

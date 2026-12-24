@@ -1,0 +1,14 @@
+kind: RuleScheme
+builtin: true
+storage: global/ruleschemes/<name>.yaml | systems/<s>/ruleschemes/<name>.yaml | systems/<s>/instances/<i>/ruleschemes/<name>.yaml
+spec:
+    deniedTools: ?[]string
+    docValidate: ?object
+    documentDiffRefs: ?[]ref
+    enabled: ?bool
+    includeDocumentDiffs: ?bool
+    refRules: ?[]ref
+    requiredInputs: ?[]string
+    requiredOutputs: ?[]string
+    type: ?rule
+designRef: concepts/rulescheme.md

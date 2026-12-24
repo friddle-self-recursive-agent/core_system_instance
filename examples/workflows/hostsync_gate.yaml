@@ -1,8 +1,3 @@
-# hostsync_gate.yaml —— issue #97 宿主同步闸的机读契约模具（2026-11-29）。
-# 权威正文：I/runtime/hostsync_contract.md（三态判据 + fetch→Apply→回读幂等序列）。
-# 模板态：enabled=false；contract 段声明的探针/fetch/apply/readback op 尚未接线，
-#   未接线前不得把本文件当成「宿主已同步」或「已执行 Apply」的证据。
-# 公开面遵循 R-PUB-1：部署路径写 <部署根目录>/<repo>，凭据只写引用式 <TOKEN>。
 apiVersion: core/v1
 kind: Workflow
 metadata:

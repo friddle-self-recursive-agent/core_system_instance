@@ -20,7 +20,7 @@ spec:
   roles: [role/global-admin]
   groups: []                              # builtin 阶段恒空
 status:
-  lastSeen: "2026-12-06T08:00:00Z"
+  lastSeen: "2000-01-01T00:00:00Z"
 ```
 
 ## 反例

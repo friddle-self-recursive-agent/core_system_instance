@@ -1,6 +1,6 @@
 # Runtime — 文档管理内核落地（docs-lifecycle）
 
-> 概念依据：core_design [concepts/docs.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/docs.md)、[rule/rule_doc.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/rule/rule_doc.md) R-DOC-11（2026-11-29 用户裁决）、concepts/doctype.md、engineering.md §4。本文只写机读落地口径与验收判据（R-DOC-5）；意图与规则在 core_system，此处不复制。
+> 概念依据：core_design [concepts/docs.md](https://github.com/friddle-self-recursive-agent/core_system_instance/blob/main/runtime/docs.md)、[rule/rule_doc.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/rule/rule_doc.md) R-DOC-11、concepts/doctype.md、engineering.md §4。本文只写机读落地口径与验收判据（R-DOC-5）；意图与规则在 core_system，此处不复制。
 
 ## 1. 注册面（Scheme `aspect: docs`）
 
@@ -23,7 +23,6 @@
 
 - 冷层路径经装配旗标注入（如 `--cold-db`），真实路径不入公开仓（R-PUB-1/2）。
 - `(kind, scope, name)` / `ref + hash` 全层统一，`Expand(ref)` 按需回原文；冷化幂等=水位无变化零动作。
-- 多 cored 共库：写面归属唯一 + DB 轮询代际补跨进程通知（open-questions.md#docs 第 3 项未定前应禁用共库冷化/清理）。
 
 ## 3. 读面契约
 
@@ -53,7 +52,5 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 6. 多 cored 共库场景：单写者归属生效 + 代际通知可达；未满足=该项 unverified，不许 PASS。
 
 ## 6. 待定（不阻塞设计定稿）
-
-冷层物理形态、`Expand` 回填热缓存策略、单写者/代际通知实现落点：见 core_design open-questions.md#docs。落地顺序按 core_design concepts/docs.md 规则 10 逐步验收，不一次性全量铺开。
 
 终态制：本文档只展示最终结果，变更历史只在 git 历史（runtime/acceptance.md、git log）。

@@ -9,10 +9,10 @@ metadata:
   name: fix-issue-277
   scope: global
 spec:
-  title: "修复 #277 设计文档缺口"          # 必填（人话标题）
+  title: "修复  设计文档缺口"          # 必填（人话标题）
   summary: "补齐 missing kind 的设计文档与示例"
   source: manual                          # proposal|event|drift|manual|loop
-  sourceRef: "Repository/core_system_workservice#277"
+  sourceRef: "Repository/core_system_workservice"
   scopeRef: systems/develop-system
   touches:
     repos: [core_design]

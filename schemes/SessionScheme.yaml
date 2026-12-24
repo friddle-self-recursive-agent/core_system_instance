@@ -1,0 +1,12 @@
+kind: SessionScheme
+builtin: true
+storage: global/sessionschemes/<name>.yaml | systems/<s>/sessionschemes/<name>.yaml | systems/<s>/instances/<i>/sessionschemes/<name>.yaml
+spec:
+    contextTemplate: ?object
+    enabled: ?bool
+    imports: ?[]ref
+    memoryModeRef: ?ref
+    refDocs: ?[]ref
+    refRules: ?[]ref
+    type: ?session
+designRef: concepts/sessionscheme.md

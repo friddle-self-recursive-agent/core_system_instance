@@ -1,6 +1,6 @@
 # CLI — 命令行（桌面同源控制面：读面 / Apply / Event 触发自循环）
 
-> **控制面投影**（2026-12-09 用户裁决）：corectl 与 console 同一 API 面的终端投影，非独立概念——本文随实现文档放实例仓。
+> **控制面投影**：corectl 与 console 同一 API 面的终端投影，非独立概念——本文随实现文档放实例仓。
 
 | 项 | 值 |
 |---|---|
@@ -101,7 +101,7 @@ corectl loop
 9. **可审计**：事件回执 eventId/dedupKey、CLI 主体、宿主 spawned/already-running 日志三处可对账；`--json` 供自动化。
 10. **不扩权**：v1 不提供审批动作/会话发送命令；下一段落地时仍走既有门控，不开旁路。
 
-终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](../rule/rule.md)）。
+终态制：本文档只展示最终结果，变更历史只在 git 历史（[rule.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/rule/rule.md)）。
 
 ## 8. 可行性分析
 
@@ -118,13 +118,9 @@ corectl loop
 
 **结论：可行。CLI 是既有控制面的薄客户端；事件点火复用既有事件总线/路由/唤醒面，新增的只有宿主唤醒桥与部署侧 loop 命令配置，零新写路径、零新权限模型。**
 
-## 9. 待决问题
-
-见 [open-questions.md#cli](../open-questions.md#cli)（多 profile 地址文件命名、审批/会话命令、CLI watch 三项）。
-
 ## 10. 域过滤
 
-`--view core|business|all` 域过滤（默认随 profile：core profile=core、business profile=business；过渡期 all）、`get Concern`、`get ServiceDesc --scope business/<s>`——与控制台同源投影。**权威=[ScopeSystem.md](ScopeSystem.md) §2/§6**（本文只留指针）。
+`--view core|business|all` 域过滤（默认随 profile：core profile=core、business profile=business；过渡期 all）、`get Concern`、`get ServiceDesc --scope business/<s>`——与控制台同源投影。**权威=[ScopeSystem.md](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/ScopeSystem.md) §2/§6**（本文只留指针）。
 
 ## 11. 自更新声明面（部署侧；CLI 只读）
 

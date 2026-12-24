@@ -1,0 +1,23 @@
+apiVersion: core/v1
+kind: MemoryScheme
+metadata:
+    name: full
+    scope: global
+spec:
+    enabled: true
+    historyTurns: 10
+    injectConcepts: true
+    injectRules: true
+    lessonsInChat: false
+    maxChars: 12000
+    maxDocs: 12
+    maxLessons: 10
+    minRelevance: 35
+    mode: full
+    sources:
+        - history
+        - CtxCache
+        - session_writeback
+    ttlMinutes: 43200
+    type: memory
+    writeback: true

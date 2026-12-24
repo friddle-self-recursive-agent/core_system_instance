@@ -1,9 +1,3 @@
-# verify-vlm-frontend 声明模具（issue #69，2026-11-29 用户令）：
-# 前端改动的 verify 相位强制「起渲染面→chrome-driverless 截图→VLM 逐条判定→验收报告入库」；
-# 复用既有 verify（Verifying）+ report-archive（Reporting）通道，判定 fail 走既有 retry-develop 回 #39 修复回路。
-# 验收报告=AcceptanceDoc 运行时临时文档：不入 doc-apply/PlanDoc/ImplDoc 核心循环、不占 mandatory、不导出。
-# 规则文档载体：core_system/systems/builtin/developer-system/verify-vlm-frontend.md / verify-vlm-report.md。
-# 注意：D/core/scheme.yaml 全局禁改，本模具只声明形态；AcceptanceDoc kind 注册待主 agent 统一落位。
 apiVersion: core/v1
 kind: Workflow
 metadata:
@@ -100,7 +94,7 @@ spec:
   transitions:
     - {from: Executing, on: advance, to: Verifying}
     - {from: Verifying, on: advance, to: Reporting}
-    - {from: Verifying, on: retry-develop, to: Executing}    # VLM fail=verify 不通过→#39 retry-develop 回路
+    - {from: Verifying, on: retry-develop, to: Executing}
   onEscalate: {action: pause, notify: bind-role}
   onFailed:
     backoff: 30s*2^n

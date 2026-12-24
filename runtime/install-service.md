@@ -1,7 +1,7 @@
-# 运行时设计 5：install / instantiate 流程（R1.4 + 2026-11-26 模板裁决）
+# 运行时设计 5：install / instantiate 流程（R1.4 + 模板判定）
 
 > 概念依据：core_design/concepts/template.md（统一 `Template` kind ×四层 appliesTo；要求语义；R-DOC-5 双仓承载）。
-> 用户裁决（2026-11-26）：模板资源=**要求**不是实际系统（storage={类型偏好,大概空间,速度要求}）；**resolver 自动判断配置好，解析不了就一层层询问**；实例化逐层下探（确认 Service→ServiceInstance 模板→ServiceWorkSpace 模板→未装的 WorkService 安装链）。
+> 模板资源=**要求**不是实际系统（storage={类型偏好,大概空间,速度要求}）；**resolver 自动判断配置好，解析不了就一层层询问**；实例化逐层下探（确认 Service→ServiceInstance 模板→ServiceWorkSpace 模板→未装的 WorkService 安装链）。
 
 ## 1. 流程总览
 

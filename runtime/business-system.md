@@ -1,7 +1,7 @@
 # runtime/business-system — 企业业务系统层落地口径（独立项目 / 独立 cored / 账本与事件总线分离）
 
 > 概念依据：core_design `concepts/business-system.md` + `systems/common-business-system/`（R-BIZ-1..7、StateModel/Finance DocType、基词表）。本篇是机读落地口径（R-DOC-5 双仓承载）。
-> 用户裁决（2026-11-26）：① **business-system 不在最外层 `core_system` 根项目中，单独设计**；每个业务系统实例（如 `业务实例`）运行**自己独立的第二个 `cored` 进程与独立的 SQLite `docs DB`**（每个 `cored` 只挂载单个 `docsRoot/docs DB`）；② **业务内部流水/账本与外部控制面事件严格区分**：业务高频交易、会计分录（Ledger Entry）与逐笔对账由**业务代码承接，自己走自己的内部事件与账本**；外层控制面 `cored` 事件总线**只承接系统级别事件、报警事件、以及对账失败事件**。
+> ① **business-system 不在最外层 `core_system` 根项目中，单独设计**；每个业务系统实例（如 `业务实例`）运行**自己独立的第二个 `cored` 进程与独立的 SQLite `docs DB`**（每个 `cored` 只挂载单个 `docsRoot/docs DB`）；② **业务内部流水/账本与外部控制面事件严格区分**：业务高频交易、会计分录（Ledger Entry）与逐笔对账由**业务代码承接，自己走自己的内部事件与账本**；外层控制面 `cored` 事件总线**只承接系统级别事件、报警事件、以及对账失败事件**。
 
 ## 1. 五域 → 运行时承接（业务代码内部流 vs 控制面三类事件）
 
@@ -21,8 +21,6 @@
 2. **R-BIZ-2/4**：投产流每条在 DataDesign 有 source→sink+幂等性+留痕声明，且**财务分录/高频业务流已绑定至业务自有账本而非控制面 `event_log`**；上报控制面的事件仅限系统级事件、报警事件、对账失败事件三类。
 3. **R-BIZ-5 关联**：投产域在 Metrics 有 ≥1 个指标+阈值声明。
 4. **R-BIZ-6**：投产动作引用的 tools op 声明了 idempotent/undo；undo:none 未挂人审档=拒绝。
-
-checker 落点待定（core_design lint/ 或实例侧，见 open-questions.md#business-system）；未挂 checker 前按 policy 巡检（R-TYPE-1 纪律：无 checker 的 lint=未生效，不得声明为已生效）。
 
 ## 3. 实例落地路径（双 `cored` 物理分离）
 

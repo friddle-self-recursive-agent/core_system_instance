@@ -1,0 +1,33 @@
+apiVersion: core/v1
+kind: ChatModeScheme
+metadata:
+    name: default
+    scope: global
+spec:
+    designApply: confirm
+    modes:
+        - talk
+        - direct
+        - task
+        - doc-edit
+    sessionSchemeRef: SessionScheme/global/default
+    stages:
+        s1:
+            action: assemble
+            label: 背景装配
+            outputs:
+                - ContextPack
+        s2:
+            action: draft
+            label: 回答或委派
+            outputs:
+                - Answer
+                - DocDraft
+                - TaskReceipt
+        s3:
+            action: reconcile
+            label: 对话交接
+            outputs:
+                - DocDiff
+                - SessionWriteback
+    type: chat

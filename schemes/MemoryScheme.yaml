@@ -1,0 +1,19 @@
+kind: MemoryScheme
+builtin: true
+storage: global/memoryschemes/<name>.yaml | systems/<s>/memoryschemes/<name>.yaml | systems/<s>/instances/<i>/memoryschemes/<name>.yaml
+spec:
+    enabled: '!bool'
+    historyTurns: '!int'
+    injectConcepts: ?bool
+    injectRules: ?bool
+    lessonsInChat: ?bool
+    maxChars: '!int'
+    maxDocs: ?int
+    maxLessons: '!int'
+    minRelevance: ?int
+    mode: ?string
+    sources: '[]string'
+    ttlMinutes: '!int'
+    type: ?memory
+    writeback: '!bool'
+designRef: concepts/memoryscheme.md

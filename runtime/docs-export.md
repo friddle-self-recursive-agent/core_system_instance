@@ -1,7 +1,6 @@
-# Runtime — 文档库导出（sqlite → git 工作树 → push 远程；2026-11-28 起挂 release 节点）
+# Runtime — 文档库导出（sqlite → git 工作树 → push 远程；起挂 release 节点）
 
 > 概念依据：core_design R-DOC-7（`rule/rule_doc.md`）：默认 sqlite 权威，git=导出/公开（output/public）。
-> **2026-11-28 用户裁决「git提交这个不是功能。删掉功能。做成workflow的一个节点。即gh-release包括git push/release[scheme调用]」**：本文从「常驻定时导出器」修订为「release 域 op 执行机制」——旧 Run 定时轮 / `docs_export_config` 表 / `GET/PUT /v1/docs-export/config` / 控制台导出配置面板**全部退役**；导出=connectops-docs 连接器的 op（git-push / release-publish），workflow 的 gh-release 节点执行时拍一发一。
 
 ## 1. 定位
 
@@ -32,7 +31,7 @@ sqlite docs DB（权威）
 
 - 对象路径由 `Scheme.kinds[].storage` 模板决定（`systems/<s>/system.yaml`、`global/agents/<name>.yaml` 等；与 `SeedFromLayout` 同一解析口径）；
 - 文件内容=sqlite `doc.content` 原文（逐字节，不重排/不格式化）；
-- **导出过滤=scheme.yaml `docTypes` 声明唯一真相源（2026-11-28 用户裁决后零运行期可写口）**：
+- **导出过滤=scheme.yaml `docTypes` 声明唯一真相源**：
   - `category: runtime`（或 `exportDefault: false`）的 docType 缺省排除（`BugDoc`、`DriftReport`、`PlanDoc`、`SessionLog` 等运行期文档不入公开快照）；
   - `DefaultExportConfig(scheme)` 派生，无数据库配置表、无读写 API、无控制台面板（均已删）；
 - 删除：DB 中不存在（或被过滤排除）的对象，在导出提交中删除；删除只在导出提交中体现；

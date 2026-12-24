@@ -1,0 +1,39 @@
+kind: Workflow
+builtin: true
+storage: global/workflows/<name>.yaml | systems/<s>/workflows/<name>.yaml
+spec:
+    approval: '{mode: human|auto|agent, autoCriteria: ?string, maxRiskLevel: ?low|medium|high, firstGrantMemory: ?bool (=true)}   # [runtime-only] 部署侧首次授权记忆（权威声明面不含）'
+    approvalDiff: '?{enabled: ?bool (=true), agent: ?string (=ops_core_inner_agent), provider: ?string (=openai-default)}'
+    brakes: '{cooldown, maxMutationsPerTick, avoidRepeatFix}'
+    circuitBreaker: '?{maxConsecutiveFailures: int (=3), action: pause|escalate (=escalate), cooldown: ?duration}'
+    connector: ?ref (=<同名 ConnectorOps>)
+    designRef: ?string
+    enabled: ?bool (=false)
+    entryPoints: '?[]{node: ?string, phase: ?string, enabled: ?bool, events: ?[]string, docTypes: ?[]string, description: ?string}'
+    executorPerNode: 'phases[].executor: ?dsh|inner (=dsh)'
+    globalRuleRefs: ?[]ref
+    immutableNodes: ?bool (=false)
+    ingest: '{dedup: {window}, group: {by, max}, filterLevels}'
+    llm: '?{provider: ref (=openai-default), model: string, tier: ?low|standard|high, nodeMapping: ?map}'
+    logSource: '?{events: ?[]string, minLevel: ?debug|info|warn|error|fatal, services: ?[]string, keywordMatch: ?string, timer: ?{enabled: ?bool, interval: ?string, cron: ?string}, collector: ?{connector: ?string, op: ?string, query: ?string, autoDevelopOnMissing: ?bool}}'
+    onEscalate: '{action: pause|finish-tick|continue(默认 pause), notify: bind-role}'
+    onFailed: '{backoff, maxAttempts, rollbackPolicy: ?never|auto|ask|by-step, escalate: {to: root, notify: role-holders}}'
+    phases: '[]Phase'
+    regression: '{statusWriteback: bool, bugDocPolicy: ?invalidate|delete|keep, cleanTempBugDoc: ?bool, targetPhaseOnConverge: ?string (=InSync), postActions: ?[]{id: ?string, kind: ?string, targetDocType: ?string, action: ?string, enabled: ?bool, title: ?string}, reports: [DriftReport, SessionLog]}'
+    services: '{involved: []ref, mode: observe|act}'
+    systemBindings: '?{developerSystem: ?{service: ?string, resolution: ?default|install|import, templateRef: ?string, connector: ?string, op: ?string, permissionRole: ?ref, conventions: ?map}, deploySystem: ?{service: ?string, resolution: ?default|install|import, templateRef: ?string, connector: ?string, op: ?string, permissionRole: ?ref, envs: ?[]string, requireProdApproval: ?bool}}'
+    transitions: '?[]{from: Phase, on: string, to: Phase}'
+    triggers: '{events: {types: []string, minLevel: ?debug|info|warn|error|fatal, services: ?[]string, keywordMatch: ?string}, timer: {resync: ?string, enabled: ?bool, interval: ?string, cron: ?string}}'
+    trustGate: '?{enabled: bool, mode: code|agent|both, verifierRef?: string, onReject: block|ask|sanitize}'
+    undeletable: ?bool (=false)
+    verification: '?{mode: both|code|agent|human, connector: ?string, op: ?string, onFail: ?retry-develop|block|ask, conditions: ?[]{id: ?string, kind: ?code|test|agent|probe|custom, title: ?string, command: ?string, required: ?bool}}'
+builtinSet:
+    - simple-shot
+    - core-system-developer-loop
+    - builtin-devops-core
+    - cored-self-update
+    - cored-bug-report
+    - workflow-bug-autofix
+    - workflow-design-loop
+    - main-codex-development
+    - default-task

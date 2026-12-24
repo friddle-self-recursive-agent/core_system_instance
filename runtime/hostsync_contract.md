@@ -1,8 +1,7 @@
-# Runtime — 宿主同步闸（hostsync）：GitHub main ↔ 宿主 checkout ↔ docs DB 三态对账与 fetch/Apply 契约（issue #97）
+# Runtime — 宿主同步闸（hostsync）：GitHub main ↔ 宿主 checkout ↔ docs DB 三态对账与 fetch/Apply 契约
 
 > 定位：I 侧实现形式与验收基线，**不是 D 权威声明**。意图/规则仍在 [core_system（含 core_design 目录）](https://github.com/friddle-self-recursive-agent/core_system) 与 [common_bussiness_system](https://github.com/friddle-self-recursive-agent/common_bussiness_system)。本文零 Go/web/D 改动；`D/core/scheme.yaml` 全局禁改，本文不触碰。
 > 公开面遵循 R-PUB-1：部署路径一律写 `<部署根目录>/<repo>`，凭据只写引用式 `<TOKEN>`（env／部署侧注入），不写内网地址、真实绝对路径或 token 取值。
-> 事实边界：issue #97 记录 2026-11-29 06:2xZ 实核——GitHub main `2194374`（core_system）/ `705a61d`（common_bussiness_system）对宿主 HEAD `698b13d` / `d223381`，各落后一个提交；`git status -sb` 只显示 `## main...origin/main`（**远端跟踪引用本身陈旧**）、docs DB 238 doc 中 `name like '%scope%'` 零行；本 agent 只写契约，未对运行宿主执行 fetch/pull/Apply，**不声称宿主已补齐**。10:30Z 只读复核：GitHub main=`b1715e7`（core_system）/`9ff65c4`（common_bussiness_system），本地克隆 HEAD 与之相等；运行宿主的 checkout/DB 不在本 agent 权限内，未核。
 
 ## 1. 三态判据（同步 = A≡B≡C，任一不等即漂移）
 
@@ -66,8 +65,8 @@ S7  复跑 S0 → DRIFT_OK 才放行；落锚点日志 {repo, A_SHA, B_SHA, docC
 
 - 控制台文档面（`#/tree` / context face）显示其基线 `docsBaselineCommit=A_SHA` + 回读时间；一眼可判新旧（issue 需求 4）。
 - 探针可挂巡检/四态对账节点：`ReconcileTick` 或 release 前置轮，执行体为既有 op/脚本，不新增 Go/web 路径（本轮只声明契约，未接线）。
-- 与 devops PLAN 的关系：`D/systems/devops/docs/devops-service-design.md` §6 把 #97 列为 P0 前置；本契约给出「前置怎么做」的机读口径，**不代替主 agent 在宿主上实际 fetch/pull + Apply**。
-- 与姊妹仓同步基线 `[sister-repo-sync-2026-11-29.md](../acceptance/audit/sister-repo-sync-2026-11-29.md)` 的关系：本文补的是「发布侧已 push、宿主侧未 pull」反向面；S-5（提交/push/回帖由主 agent 统一）继续遵守。
+- 与 devops PLAN 的关系：`D/systems/devops/docs/devops-service-design.md` §6 把  列为 P0 前置；本契约给出「前置怎么做」的机读口径，**不代替主 agent 在宿主上实际 fetch/pull + Apply**。
+- 与姊妹仓同步基线 `[sister-repo-sync-.md](docs.md)` 的关系：本文补的是「发布侧已 push、宿主侧未 pull」反向面；S-5（提交/push/回帖由主 agent 统一）继续遵守。
 
 ## 4. 验收判据（机读）
 
@@ -84,7 +83,7 @@ S7  复跑 S0 → DRIFT_OK 才放行；落锚点日志 {repo, A_SHA, B_SHA, docC
 | A9 | 可观测 | 文档面可见 baseline commit；漂移时日志有非零退出 + 审计行 |
 | A10 | 边界 | 仅新增 I 侧 `hostsync_*` 文件；零 Go/web/D 改动，`D/core/scheme.yaml` 未触碰 |
 
-对应 issue #97 验收 1–4：1（HEAD 与 main 一致、无 behind）= A2+A3；2（DB 有 business-scope 且可渲染）= C+S6；3（故意落后时报警且 Apply 被拒）= A3+A5+A6；4（devops 文档基于最新基线入库）= S7 放行后由主 agent 执行，**本 agent 未执行、不谎称通过**。
+对应  验收 1–4：1（HEAD 与 main 一致、无 behind）= A2+A3；2（DB 有 business-scope 且可渲染）= C+S6；3（故意落后时报警且 Apply 被拒）= A3+A5+A6；4（devops 文档基于最新基线入库）= S7 放行后由主 agent 执行，**本 agent 未执行、不谎称通过**。
 
 ## 5. 诚实注记与交接
 

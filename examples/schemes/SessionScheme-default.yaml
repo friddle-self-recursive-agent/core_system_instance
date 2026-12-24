@@ -1,0 +1,12 @@
+apiVersion: core/v1
+kind: SessionScheme
+metadata:
+    name: default
+    scope: global
+spec:
+    imports:
+        - RuleScheme/global/default
+    memoryModeRef: MemoryScheme/global/full
+    refDocs:
+        - DesignDoc/cored-builtin/concepts/session-context.md
+    type: session

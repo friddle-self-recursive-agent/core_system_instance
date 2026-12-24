@@ -1,0 +1,30 @@
+apiVersion: core/v1
+kind: WorkScheme
+metadata:
+    name: default
+    scope: global
+spec:
+    imports:
+        - MemoryScheme/global/full
+        - RuleScheme/global/default
+    prompt: 依据规则复核输入，列出发现与证据。
+    refDocs:
+        - DesignDoc/cored-builtin/concepts/workflow.md
+    stages:
+        s1:
+            action: assemble
+            label: 背景装配
+            outputs:
+                - ContextPack
+        s2:
+            action: execute
+            label: 工作执行
+            outputs:
+                - result
+        s3:
+            action: record
+            label: 经验写回
+            outputs:
+                - SessionWriteback
+    tools: []
+    type: agentwork

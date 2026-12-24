@@ -1,6 +1,6 @@
 # 运行时设计 4：git 管文档 + DB 管 ops 日志（R1.5.4 / A23）
 
-> 概念依据：core_system/concepts/revision.md（v0.2 修订）。
+> 概念依据：core_system/concepts/revision.md（修订）。
 
 ## 1. 双轨分工
 
@@ -11,7 +11,7 @@
 
 一句话：**git 回答"系统长什么样（第 N 版）"，DB 回答"谁在何时对它做了什么操作"**。
 
-### 1.1 三库分工（v0.34 storage 增量收口段：docs 走 sqlite 后端 + 秘密库独立）
+### 1.1 三库分工（storage 增量收口段：docs 走 sqlite 后端 + 秘密库独立）
 
 文档存储后端可换（scheme.yaml runtime.storage.docs 双后端单权威，cored `--docs-backend git|sqlite`）后，部署侧的库分工从双轨变三库——**权威归属是关键，可丢弃性与之一一对应**：
 
@@ -23,7 +23,7 @@
 
 三库任何查询/导出/备份口径互不携带对方内容；秘密库读面只出名称与更新时刻（provider.md 规则 2 脱敏红线——值只经引用式取值 `secret:<name>` 在实现侧进程内解析，永不跨进程边界）。
 
-**默认存储口径（2026-11-26 用户裁决，core_design R-DOC-7）**：
+**默认存储口径**：
 
 - **默认=sqlite + 本地 storage**：新建部署与 root（core_system）固定 sqlite docs DB，root 启动参数不得出现 `--docs-backend git`；
 - **git=导出/公开（output/public）**：不再作为写路径权威。按规则**定时**从 sqlite 导出 git 工作树 → commit → push 远程；git 历史=导出快照，**不是逐次写账本**；导出失败只告警，不回滚 sqlite 写；频率/分支/远程目标=部署侧配置；
@@ -35,18 +35,18 @@
 
 ```sql
 apply_log    (ts, field_manager, subject, obj, resource_version, result, policy_decisions, reason_ref)
-             -- subject：判定主体标识（v0.9 请求级主体，permission.md §3）——denied 行必带
+             -- subject：判定主体标识（请求级主体，permission.md §3）——denied 行必带
              -- （user 优先，无 user 记断言 roles/groups，全空=anonymous）；ok/noop/conflict 行由
              -- repository 双写落（Write 契约冻结不携主体），归属看 field_manager
-             -- v0.55（R-9 构建生效链判别面）：apply_log 升为「构建生效链对账」的数据源——
+             -- （R-9 构建生效链判别面）：apply_log 升为「构建生效链对账」的数据源——
              -- field_manager=workflow:bind ∧ reason_ref 前缀 workflow-bind: 的行=绑定器流水
              -- （ok=入库后版本/noop=幂等重入照落现值），`GET /v1/workflows` 行集 reconcile 键
-             -- 消费（skeletonRv↔lastBindRv 对账 chain 三词——cored-bridge.md §2 v0.55；
+             -- 消费（skeletonRv↔lastBindRv 对账 chain 三词——cored-bridge.md §2 ；
              -- 账本不删=对象键跨生命周期复用时旧 rv 高位如实参与判定=divergent 真实历史形态）
 event_log    (ts, event_id, type, source, involved, dedup_key, severity, routed_to)
 control_log  (ts, root_agent, primitive, target_agent, task_id, result)   -- 直控审计
 approval_log (ts, approval_id, obj, decision, judged_by, field_manager, resource_version, reason_ref)
-             -- v0.46：审批判定独立账（v0.9 权限系统判定 A44 声明收编落地——permission_rule 列并入
+             -- ：审批判定独立账（权限系统判定 A44 声明收编落地——permission_rule 列并入
              -- field_manager（判定来源面）与 reason_ref（判定理由引用），A44 权限系统落地后随行具体化）。
              -- decision ∈ {granted, rejected}（闭合集，扩展走迁移行不重写语义）；
              -- obj="kind/scope/name"（与 apply_log.obj 同构）；judged_by=判定主体（permission.md §3
@@ -60,11 +60,11 @@ approval_log (ts, approval_id, obj, decision, judged_by, field_manager, resource
              -- 账面非权威：入库失败不翻转写路径结果（stderr 注记，DB 可重建）；不参与 §3 对账不变量。
 escalate_log (ts, from_workflow, reason, chain_depth)
 draft        (kind, scope, name, content, field_manager, reason_ref, base_rv, created_at, updated_at)
-             -- PRIMARY KEY (kind, scope, name)；v0.10：草稿缓存持久化面（apply.md §1 编辑与
+             -- PRIMARY KEY (kind, scope, name)；：草稿缓存持久化面（apply.md §1 编辑与
              -- 发布分离）——随 --ops-db 持久化部署决策一并注入：给定 --ops-db=写入/弃稿写穿
              -- 本表 + cored 启动恢复；缺省内存语义不变（重启即清，草稿可重放）
  session_heartbeat (session_id PK, ts, phase, last_action, task_name, long_task, heal_attempts, healed_at, state, updated_at)
-              -- v0.54（KI-003 会话活性账面，agent-session.md §7/§8）：心跳=upsert 即续租（watchdog
+              -- （KI-003 会话活性账面，agent-session.md §7/§8）：心跳=upsert 即续租（watchdog
               -- 扫描键=updated_at < now-阈值=停滞候选）；state ∈ {live, suspected-stall（判定态词=
               -- SuspectedStall 的 DB 形态，event.md 规则 14b 判定/事件词分立）, long-task, healed,
               -- escalated}（闭合集）；task_name/long_task=长任务显式化字段（LongTaskRunning 判据：
@@ -88,7 +88,7 @@ draft        (kind, scope, name, content, field_manager, reason_ref, base_rv, cr
 ## 4. 查询入口
 
 - console 信息流层直接读 ops DB（事件/状态变迁/审批泳道）。
-- v0.46 读面落点：`GET /v1/approvals`（审批判定账面查询——decision/obj 精确过滤+rv 降序+limit 收敛防拖库；face 缺席=503 装配防御面，ops DB 恒装配；旧构建路由未注册经兜底 handler 405=代际判别器）。应用史=`GET /v1/history/{kind}/{name}`（v0.38 apply_log 读面）。
+- 读面落点：`GET /v1/approvals`（审批判定账面查询——decision/obj 精确过滤+rv 降序+limit 收敛防拖库；face 缺席=503 装配防御面，ops DB 恒装配；旧构建路由未注册经兜底 handler 405=代际判别器）。应用史=`GET /v1/history/{kind}/{name}`（apply_log 读面）。
 - MetricsInfo 不入 ops DB（数据在 TSDB；DB 只记"查询发生过"级别不记结果——保持 DB 轻）。
 
 ## 5. 可行性

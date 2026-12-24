@@ -6,7 +6,7 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-developer-system}]
 ---
 # ImplDoc — builtin-developer-system 设计（非实现；本地内置，与部署目标无关）
 
-> **builtin 就是 builtin（2026-11-26 用户裁决）**：内置开发系统=**本地目录 + 本地 git 仓库（可配置 push 远程）+ 本地部署**，
+> **builtin 就是 builtin**：内置开发系统=**本地目录 + 本地 git 仓库（可配置 push 远程）+ 本地部署**，
 > 零外部依赖起步，**与 业务实例（或任何部署目标）无关**。部署实例（如私域 SCM adopt）= workflow 节点绑定替换，
 > 设计落 `业务侧开发实例仓` 仓（private）。
 > R1.6 的原问题（如何利用 onedev）由此降格为**一个可插拔变体**，不再是前置条件。
@@ -111,15 +111,15 @@ onedev 等远程 SCM 是这一圈跑通**之后**的节点绑定替换。
 
 **结论：可行。builtin=本地目录+本地 git+本地构建，一条 workflow 走天下；部署实例=节点绑定替换，设计与实现双分离。**
 
-## 8. 开发作业三闸对账（#70/#72 实际教训，2026-11-29）
+## 8. 开发作业三闸对账
 
 ### 8.1 三闸与声明载体（在册文本已齐）
 
 | 闸 | 声明内容 | 载体 | 机读落点 |
 |---|---|---|---|
-| ① build 闸（#70） | 会话内 `go build && go vet`（有 `*_test.go` 再 `go test`）**全绿才算完成**；不是只靠 Verifying 相位事后审计 | `examples/developer-system/system.yaml` → `spec.ops[develop].job` 第 4 步 | workservice `cmd/cored/dev_gate_lint.go` → `developerGateReqs[build-gate]` |
-| ② push 闸（#72） | `git add/commit` 后**立即** `git push origin agent/issue-<N>`；push 失败不得 converged、如实 `[decision:blocked]`；父流程 repo-push 只做聚合汇总合入 main（两处 push 职责分离） | 同上第 5 步（run239 实际：4/9 分支未 push → repo-push 分诊器看不见、main 漏并） | 同上 `[push-gate]` |
-| ③ 交付闸（#72） | `[decision:done]`/`[decision:blocked]` 形态收尾；**push 回执缺失禁 done** | 同上第 6 步；验收 op 同形态 | 同上 `[delivery-gate]`；引擎消费 `internal/workflow/inneragent.go` `InnerDone` / `workflow.go` 判断分叉词 |
+| ① build 闸 | 会话内 `go build && go vet`（有 `*_test.go` 再 `go test`）**全绿才算完成**；不是只靠 Verifying 相位事后审计 | `examples/developer-system/system.yaml` → `spec.ops[develop].job` 第 4 步 | workservice `cmd/cored/dev_gate_lint.go` → `developerGateReqs[build-gate]` |
+| ② push 闸 | `git add/commit` 后**立即** `git push origin agent/issue-<N>`；push 失败不得 converged、如实 `[decision:blocked]`；父流程 repo-push 只做聚合汇总合入 main（两处 push 职责分离） | 同上第 5 步（run239 实际：4/9 分支未 push → repo-push 分诊器看不见、main 漏并） | 同上 `[push-gate]` |
+| ③ 交付闸 | `[decision:done]`/`[decision:blocked]` 形态收尾；**push 回执缺失禁 done** | 同上第 6 步；验收 op 同形态 | 同上 `[delivery-gate]`；引擎消费 `internal/workflow/inneragent.go` `InnerDone` / `workflow.go` 判断分叉词 |
 
 worktree / branch agent / issue-N / commit 规范同一载体：`job` 第 1–3、5 步（`agent/issue-<N>` 分支、`worktrees/issue-<N>` worktree、`fix: <issue 标题> #<N>` commit message）；D 侧 `concepts/workflow.md` `systemBinding.developerSystem.default` + `rule/rule_eng.md` R-ENG-6 收口。验收=`op=acceptance` 作业（逐条解释 `verification.conditions` 给命令+输出摘要，全通过 done / 任一不过 blocked）。
 

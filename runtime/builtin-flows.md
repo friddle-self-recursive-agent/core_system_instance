@@ -23,7 +23,7 @@ Event(push/需求) → Analyze → Gate（红线：test/lint 全绿才产物）
 
 prod 档位强制人批（core-system-developer-loop 审批闸约束）；每业务 VerifyDoc.probes 出验收探针。
 
-## 3. storage-system：本机目录存储（2026-11-27 裁定：builtin 无 NAS/OSS）
+## 3. storage-system：本机目录存储
 
 ```
 内置：storage root 本机目录——docs/（git 文档库权威）+ files/（产物 digest）

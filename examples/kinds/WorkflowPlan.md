@@ -20,12 +20,12 @@ spec:
       action: fix                         # fix|defer 闭合集
       reason: "缺 13 个 kind 设计文档，阻塞 designRef 回填"
       risk: low
-      involved: "Repository/core_system_workservice#277"   # 子 run 溯源锚
+      involved: "Repository/core_system_workservice"   # 子 run 溯源锚
     - key: "276"
       title: "SessionLog 重复上报"
       action: defer
-      reason: "与 #270 迁移重复，待 #270 落地后复验"
-      involved: "Repository/core_system_workservice#276"
+      reason: "与  迁移重复，待  落地后复验"
+      involved: "Repository/core_system_workservice"
 status: {}
 ```
 

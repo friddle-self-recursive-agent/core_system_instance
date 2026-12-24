@@ -1,0 +1,12 @@
+apiVersion: core/v1
+kind: RuleScheme
+metadata:
+    name: default
+    scope: global
+spec:
+    deniedTools: []
+    refRules:
+        - DesignDoc/cored-builtin/concepts/rule.md
+    requiredInputs: []
+    requiredOutputs: []
+    type: rule
