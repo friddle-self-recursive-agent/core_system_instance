@@ -59,12 +59,4 @@ ownerRefs: [{kind: ServiceDesc, name: builtin-user-system}]
 | U2 | 组→role 映射 Rule：权限系统 role 持有者=LDAP 组投影 | 改 LDAP 组 → 一轮同步 → role 变化可观测 |
 | U3 | feishu Provider：userid-lookup 打通（映射率统计） | 映射覆盖率 ≥95%（未映射=Event warn） |
 
-## 4. 可行性分析（逐组件）
-
-| 组件 | 评级 | 风险/约束 | 缓解 |
-|---|---|---|---|
-| 认证（管理面 API） | ✅ | API 已被门户客户端长期使用（行为可预期）；token 语义需确认 | U0 用现有账号实测；token 失效路径进 VerifyDoc |
-| 目录同步（LDAPS） | ⚠️ 有条件 | 同步通道容器的可用性与证书；增量同步水位 | 全量 diff 兜底（每日）；水位丢失即全量 |
-| 组→role 投影 | ⚠️ 有条件 | LDAP 组语义 vs 权限系统 role 语义不完全对齐（如组嵌套） | 映射表扁平化，嵌套组展开规则写死在 ConnectorOps（幂等、可对账） |
-| 飞书 userid 映射 | ⚠️ 有条件 | 飞书账号与 LDAP 账号名不一致（英文名/花名） | 映射表允许人工绑定修正；未映射不阻塞，只 warn |
-| 凭据管理 | ✅ | 全部 secret 引用（A40），管理面 token/LDAP BindDN/飞书 secret 不入库 | Provider 明文扫描内置 |
+**执行约束**　身份认证与角色授权分别核对。目录同步失败时保留错误，禁止通过缺失的映射获得额外权限。凭据只通过受控引用读取。

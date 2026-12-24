@@ -54,12 +54,4 @@ storage root（本机目录，随实例）
 - 大文件（镜像 tar）**不进 git**（.gitignore+LFS 白名单），落 files/——防文档库膨胀（H2 缓解）。
 - **远端是加分项不是承诺**：接了 nas/oss connector，sync/归档=部署的 Task/Workflow；没接，系统完整可用。旧版"文档库 10min push NAS"的 A1 承诺作废。
 
-## 6. 可行性
-
-| 项 | 评级 | 说明 |
-|---|---|---|
-| 本地目录+git | ✅ | workservice gitfs+sqlite 已有实现形态，零新组件 |
-| digest 校验链 | ✅ | 写入/取件两端各算一次比对，纯代码 |
-| sqlite 文件快照 | ✅ | WAL checkpoint 后拷贝即一致快照 |
-| 远端外接 | ✅ | connector 模式已验证（onedev-driver 同构）；接与不接都不改内置契约 |
-| 恢演练季度 | ⚠️ 纪律 | 排进 deploy 的 scheduling.yaml，忘记=drift 可见 |
+**执行约束**　恢复快照时核对内容摘要和可读性。数据库快照必须来自一致的备份，禁止仅凭文件存在判定恢复成功。

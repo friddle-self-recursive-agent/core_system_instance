@@ -69,8 +69,6 @@
 | 报告引用不存在的探针输出文件 | 按 acceptance.md §6「报告造假」处置（unverified 标 pass 同罪） |
 | 探针 fail 后改探针放行 | 等于改判据：须独立 commit + 差距项判据同步修订，报告重跑全量 |
 
-## 5. 可行性与边界
+## 5. 探针判定边界
 
-- 两探针零外部依赖（node 标准库 ± 系统 sqlite3 CLI），在验收节点可内联执行，不需要新部署面；
-- 解析器只覆盖 acceptance.md §4/§8 的标准形态；报告格式走样（无 probes 区、状态词手写变体）一律落入 unverified/fail——解析器的保守性是特性不是缺陷；
-- orphan 检查依赖实际对照表存在（session_heartbeat / rt_intake_sessions / sessions / tasks 等）；rt_* 表族落地（perf-lint-baseline.md §2）后对照面更完整，探针无需改动（自动发现）。
+解析器只识别标准报告格式。缺少 probes 区、无法识别状态或无法核对来源时，结果保持未验证或失败。孤立记录检查按实际存在的会话和任务表核对。

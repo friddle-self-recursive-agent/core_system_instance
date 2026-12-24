@@ -29,13 +29,9 @@
 2. **console 对话（下一步）**：服务详情页"与该 service agent 对话"= 在宿主内 `ctx.agents.create({parentAgent: rootHandle, setup: 挂该 service 的 tools/docs})` + `followup`；session 列表= `ctx.agents.list()` + dsh-session 记录。全部经插件可行。
 3. **多系统/多机**：每系统一个独立 dsh 进程（A31），经 typert gateway/remote-access 互调；initiator 链显式进 ops 日志（审计双轨，dsh-plugin.md §4 的规则继续有效）。
 
-## 4. 风险
+## 4. 进程隔离与身份传递
 
-| 风险 | 等级 | 缓解 |
-|---|---|---|
-| rc 期 API 变动（dsh-agent 0.1.5-rc.2） | ⚠️ 中 | 只在插件层薄封装这组接口；fork dsh 仅当插件做不到时启动（R2.3 兜底，当前不需要） |
-| 跨进程 initiator 归属丢失 | ⚠️ 中 | 网关转发显式携带 initiator；ops 日志校验来源链 |
-| 父子 agent 连坐崩溃 | ⚠️ 低 | 跨系统仍按 A31 独立进程隔离；进程内父子仅限同机信任域 |
+插件封装宿主调用接口。跨系统调用使用独立进程，进程内的父子 Agent 限于同机信任域。网关转发保留 initiator，操作日志可核对调用来源。
 
 ## 5. 跨 Agent 协议 （最简，走 ConnectorOps agent-comm）
 
@@ -127,17 +123,9 @@ spec:
 | | Scheme 化：kind 与必填字段进 core scheme.yaml 准入校验 | core 仓 scheme |
 | v1 | 多跳委派链审计（initiator 链全量入 ops 日志并跨机校验） | ops-log.md 扩表 |
 
-### 5.6 可行性
+### 5.6 跨进程交接
 
-| 风险 | 等级 | 说明 | 缓解 |
-|---|---|---|---|
-| 信封无 schema 被滥用 | ⚠️ 中（接受） | payload 自由对象易堆私货、字段漂移 | 明确接受；inbox 侧容错 + refs/SessionLog 补可读性；correlationId、Scheme 准入按期收紧 |
-| token 过期/撤销 | ⚠️ 中 | 长任务期间权限被收回，越权继续执行 | 接收侧每次调用校验；撤销走 Event+ops 日志；失效即拒并回 error reply（任务挂起 ask 上级整包重发） |
-| 跨机 initiator 丢失 | ⚠️ 中 | 审计断链、责任无法归位 | 既有缓解沿用：网关显式携带 initiator；ops 日志校验来源链（§3 结论不变） |
-| 与 agent-service-protocol 混淆 | ⚠️ 低 | 两份协议被实现串线 | 边界写死（见本节开头）：service 协议=一意图一 session 的服务调用；本协议=对等最小信封；实现上后者只是一个 ConnectorOps 挂载，无独立通信栈 |
-| reply 无相关性字段时错队 | ⚠️ 低 | 多会话并发时 error 归错任务 | 靠 SessionLog 顺序归档；threadId/correlationId 偿还 |
-
-**结论：可行。用"最小信封+四原语+一个挂载面"把跨 agent 通道立起来，全部简化都是列在账上的有意负债，按分层计划偿还——先跑通，再收紧。**
+转发时保留发起者、关联标识和回复目标。接收方核对凭据有效期和调用权限。无法关联到原请求的回复不得作为执行成功的依据。
 
 ### 5.7 dsh 映射决定（0.2.2-rc.5 实测）
 

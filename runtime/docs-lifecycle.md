@@ -40,7 +40,7 @@ List(kind, scope, selector?, cursor?, limit, rv?, temperature?)
 
 - **导出节点**（既有）：release 域 `connectops-docs` 的 `git-push` / `release-publish`，只取 `exportDefault: true`。
 - **cleanup 节点**（本次新增）：读 DocType `retention` 声明执行 `invalidate` / `archive` / `delete` 三语义；删除前过活 ownerRef / D 类 `trace` 引用闸 + 权限闸（P7）+ 高危 dry-run 人确认；动作落 `cleanup_log`，失败在 run history 留痕。
-- 三路清理（core_design concepts/docs.md §4.2）：中间产物（BugDoc/可行性表）验证 OK 直删；审计价值运行时产物（SessionLog/Proposal/DriftReport/审批）`archive`；A 类账本永不删除。
+- 复验通过的 BugDoc 标记为 `invalidate` 并保留审计记录。SessionLog、Proposal、DriftReport 和审批记录按保留策略归档。A 类账本到期只冷存。
 
 ## 5. 验收判据（Verify 相位机械门）
 

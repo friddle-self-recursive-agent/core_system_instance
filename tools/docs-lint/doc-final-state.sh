@@ -35,7 +35,7 @@ check "版本标签"   'v0\.[0-9]+' ''
 check "issue引用"  '#[0-9]{2,3}\b' 'github\.com'
 
 # 只检查跟踪的文件。运行时在工作树中保存的私有数据不参与发布。
-pattern='^#{1,6}[[:space:]]+([0-9.]+[[:space:]]*)?(待决问题|未决/交接|待办账|退役账|落地进度登记表|审阅标注区|落地状态|修复流水|本轮新落|接线缺口|技术债清单|Review annotation area|Open questions)|未 commit|交主 agent|本轮只落|--verify-target|verifyGate'
+pattern='^#{1,6}[[:space:]]+([0-9.]+[[:space:]]*)?(可行性|[Ff]easibility|待决问题|未决/交接|待办账|退役账|落地进度登记表|审阅标注区|落地状态|修复流水|本轮新落|接线缺口|技术债清单|Review annotation area|Open questions)|未 commit|交主 agent|本轮只落|--verify-target|verifyGate'
 rc=0
 hits=$(git grep -nE -e "$pattern" -- '*.md' '*.md.metadatainfo' '*.yaml' '*.yml') || rc=$?
 if [ "$rc" -gt 1 ]; then exit "$rc"; fi

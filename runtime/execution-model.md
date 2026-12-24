@@ -71,11 +71,3 @@ schedules:
 ## 4. 与 Workflow 的关系
 
 Workflow（吸收 Workflow，A41）管"何时对账+整个循环"，TaskScheme 管"任务怎么跑"。Workflow 的 Plan/Execute 相位优先派发 TaskScheme；Agent 层只在无匹配时兜底。见 runtime/workflow-runtime.md（=core-workflow 管线）。
-
-## 5. 可行性
-
-| 风险 | 等级 | 缓解 |
-|---|---|---|
-| 模板参数化不够表达 | ⚠️ 中 | overlay 覆盖段 + 新 Scheme 提案通道（设计意图：显式沉淀而非即兴） |
-| Agent 兜底边界漂移 | ⚠️ 中 | N 次强制沉淀规则 + 兜底留痕 + 权限白名单 |
-| 调度配置与 Workflow 触发重复触发 | ⚠️ 低 | 调度也是触发源之一，dedupKey 含 task+params 哈希 |

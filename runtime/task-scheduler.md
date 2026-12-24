@@ -90,15 +90,4 @@ Task 对象（docs DB / sqlite）
 - 每任务 `agentSession` 可点进完整会话；TaskStateChanged 事件与状态迁移同轮；
 - 代码任务 worktree/branch 隔离，main 无并发写；合并冲突=blocked 可见。
 
-## 9. 可行性
-
-| 风险 | 等级 | 缓解 |
-|---|---|---|
-| 调度器与执行体状态双源 | ⚠️中 | Task.status 单一写者=调度器；会话状态只作证据 |
-| spawn 桥会话关联 | ⚠️中 | 任务文件带 taskId；执行体首轮回填 agentSession；单飞+租约 |
-| worktree/合并队列实现成本 | ⚠️中 | 复用 developer-system git 能力；合并队列串行；先做 worktree 模式 |
-| 写集漏声明导致冲突 | ❗高 | 默认 perRepo=1 保守；touches 强制；冲突 blocked 可见 |
-| 资源打满 | ⚠️中 | 全局/服务/仓库上限 + 配额 hold + 背压 |
-| 任务中心性能 | ⚠️低 | 只拉摘要/分页；详情按需拉会话 |
-
-**结论：可行。调度器是薄组件，执行/验证/落地全部复用既有能力；先落地 worktree+perRepo=1 的保守并发，再按实测放开。**
+**执行约束**　任务重派前检查租约与已有结果。按写入范围处理冲突，合入前重新核对基线。

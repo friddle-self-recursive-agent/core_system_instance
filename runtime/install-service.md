@@ -52,12 +52,4 @@
 
 org 里的 `*-template` 仓 = 模板分发渠道（可被 fork/PR——模板生态的将来）。模板内容（template.yaml+config.tmpl）本身也是文档对象：拉取后经权限系统扫描入库（global/templates/）。org 的 Ref 指针：`ref/github-org-templates`。
 
-## 5. 可行性
-
-| 风险 | 等级 | 缓解 |
-|---|---|---|
-| org 搜索 API 限流 | ⚠️ 低 | 只读+缓存；结果进 Ref/TermCache |
-| "纳管已有实例"与"新装"混合语义 | ⚠️ 中 | 模板显式声明 mode: adopt|install；adopt 模式跳过镜像段只做注册+验活+版本探测 |
-| 三段 undo 覆盖不全 | ⚠️ 中 | install 步骤声明 undo 动作；做不到的标 undoUnsupported→装前必须人批卸载策略 |
-| resolver 选型失准 | ⚠️ 中 | 选型行留痕可改 + 降级链显式 + asks 兜底；确认卡标注「已自动选 X」 |
-| 逐层询问过繁 | ⚠️ 低 | resolver 先行 + 每问带缺省 + 跨层不重问；autoLevel=all 的 agent 自动答可解析项 |
+**执行约束**　安装和接管已有实例使用不同的前置检查。恢复时只撤销本次安装创建的资源，保留原有绑定与数据。

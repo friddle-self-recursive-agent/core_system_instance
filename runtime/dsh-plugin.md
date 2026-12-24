@@ -42,11 +42,3 @@ Workflow引擎 ─dispatch(task)─► root.control ─dispatch─► sub.exec-l
    └────────────report(result)────────────────┘   (reporter 上报，ops DB 留痕)
 失败：sub.reporter → root.control(interrupt) → Workflow 走 onFailure
 ```
-
-## 4. 可行性
-
-| 风险 | 等级 | 缓解 |
-|---|---|---|
-| dsh 单进程插件连坐崩溃 | ⚠️ 低 | root 看门狗重启；任务幂等重入 |
-| exec-local 白名单维护成本 | ⚠️ 中 | 白名单模板按系统注册（developer 的 gradle/maven 常用集），权限系统审新增 |
-| 直控与 Workflow 双头指挥 | ⚠️ 中 | 规则：直控只能下发/中断"Workflow 已派发或模板库内"的任务；新任务必须走 Workflow（审计可见双轨） |

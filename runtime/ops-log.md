@@ -91,10 +91,4 @@ draft        (kind, scope, name, content, field_manager, reason_ref, base_rv, cr
 - 读面落点：`GET /v1/approvals`（审批判定账面查询——decision/obj 精确过滤+rv 降序+limit 收敛防拖库；face 缺席=503 装配防御面，ops DB 恒装配；旧构建路由未注册经兜底 handler 405=代际判别器）。应用史=`GET /v1/history/{kind}/{name}`（apply_log 读面）。
 - MetricsInfo 不入 ops DB（数据在 TSDB；DB 只记"查询发生过"级别不记结果——保持 DB 轻）。
 
-## 5. 可行性
-
-| 风险 | 等级 | 缓解 |
-|---|---|---|
-| SQLite 写并发 | ⚠️ 低 | 单写者（Core 串行队列已保证）；WAL 模式 |
-| 双写不一致窗口 | ⚠️ 中 | 恢复对账 + 每日对账探针（把不一致本身当成 drift 管理——本系统主场） |
-| DB 膨胀 | ⚠️ 低 | 分区滚动（90d 热数据）+ 冷数据归档（可选外接 oss connector；内置仅本机） |
+**执行约束**　写入冲突或日志滞后时，按资源和版本核对提交状态。日志缺失不能作为重放外部操作的依据。
