@@ -1,31 +1,20 @@
-# User 示例（最小合法实例）
+# User · 复核员身份
 
-来源：scheme.yaml `kind: User` 注册项（builtinSet：builtin-user）。
+复核员通过全局用户对象关联岗位组。这里演示已有主体的授权引用，登录来源另由身份系统处理。
 
 ```yaml
 apiVersion: core/v1
 kind: User
 metadata:
-  name: builtin-user
+  name: reviewer
   scope: global
 spec:
-  display: "Friddle"                      # 必填
-  auth:
-    mode: token                           # builtin 唯一授权方式；idp=ldap/sso 落地轮
-    tokenRefs: ["secret:dsh-gate-token"]  # secretstore 引用清单——凭据零明文
-  contact: {im: {provider: lark, userId: "u-1"}, email: <user-email>}   # builtin 阶段休眠
-  feishuAccountId: "ou-abc123"
-  feishuAccountType: open_id              # open_id|user_id|email；发送时映射 receive_id_type
-  feishuNotify: true                      # false=只登记不发
-  roles: [role/global-admin]
-  groups: []                              # builtin 阶段恒空
-status:
-  lastSeen: "2000-01-01T00:00:00Z"
+  display: 发布复核员
+  groups: [group/release-reviewers]
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ tokenRefs 写明文 token——值只进不出，准入拒绝
-# ✗ 删除 builtin-user——内置单用户不可删（防锁死）
-```
+沿 [成员组](Group.md) 找到 [复核角色](Role.md)。更改 display 保留用户标识，移除组关系后应重新计算有效权限。
+
+[概念与边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/User.md) · [字段定义](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L350-L366) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/usersys/usersys.go) · [示例目录](../README.md)

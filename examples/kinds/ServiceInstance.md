@@ -7,7 +7,7 @@ apiVersion: core/v1
 kind: ServiceInstance
 metadata:
   name: deploy-prod
-  scope: systems/deploy-system/instances
+  scope: deploy-system/deploy-prod
 spec: {}                    # v1 跟随 owner ServiceDesc，不重复声明
 fields:
   agentRefs: [agent/deploy-exec]

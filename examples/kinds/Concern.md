@@ -1,42 +1,24 @@
-# Concern 示例（最小合法实例）
+# Concern · 监测订单积压
 
-来源：scheme.yaml `kind: Concern` 注册项（domains=[business]；只声明不执行）。
+假设订单系统已经提供 backlog 指标，业务域希望在连续三次越线后由人确认处理。
 
 ```yaml
 apiVersion: core/v1
 kind: Concern
 metadata:
-  name: issue-backlog-watch
-  scope: business/bug-management
+  name: order-backlog
+  scope: business/order
 spec:
-  target:                                 # 引用 WorkService.data 面，不复制
-    system: bug-management
-    entity: issue
-    ref: ref/gitlab-issue-store
-  watch:                                  # 只引用既有指标/事件
-    metrics: [issueBacklog]
-    events: [ExternalChanged]
-  condition:
-    op: gt
-    limit: 50
-    window: 1h
-    consecutive: 3
-    drift: false
-  action:                                 # 闭合集 notify|draft-report|workflow|task
-    - {kind: notify, target: role/issue-triage, mode: im}
-    - {kind: workflow, target: workflow/issue-triage}
-  gate: human                             # 高危必审缺省
-  owner: agent/issue-triage-agent
-  brakes: {cooldown: 2h, maxFiresPerWindow: 5}   # 复用 workflow brakes 强制默认
-status:
-  phase: watching   # declared|validating|approved|watching|fired|retired
-  hitCount: 0
+  target: {system: order, entity: order}
+  watch: {metrics: [backlog]}
+  condition: {op: gt, limit: 100, consecutive: 3}
+  action:
+    - {kind: workflow, target: Workflow/global/review-backlog}
+  gate: human
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ action[].kind: webhook——闭合集外，checker 拒绝
-# ✗ watch.metrics 新造指标名——只引用既有 Metrics，不复制不新建
-# ✗ 在 Concern 里写执行逻辑——只声明不执行，执行落 workflow
-```
+100 未超过阈值，连续三次 101 符合示例条件。应分别检查指标来源、判断过程、确认结果和流程受理记录。声明中的引用需要由目标系统提供。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/Concern.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L546-L558) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/scheme/scope_registry.go) · [示例目录](../README.md)

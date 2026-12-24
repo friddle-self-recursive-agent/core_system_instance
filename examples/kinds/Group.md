@@ -1,20 +1,19 @@
-# Group 示例（最小合法实例）
+# Group · 复核组
 
-来源：scheme.yaml `kind: Group` 注册项（spec 仅 roles；禁权限字段）。
+用组关联 [复核角色](Role.md)。外部目录同步时可以另外记录来源和直接成员。
 
 ```yaml
 apiVersion: core/v1
 kind: Group
 metadata:
-  name: group-devops
+  name: release-reviewers
   scope: global
 spec:
-  roles: [role/deploy-operator, role/verify-reader]   # 组只绑 Role
+  roles: [role/release-reviewer]
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ spec.permissions: [...]——组禁权限字段，授权面拒绝
-# ✗ roles 引用不存在的 Role——Lint 对账暴露悬挂引用
-```
+将 [reviewer](User.md) 加入这组后，查看该主体展开的角色。permissions 必须定义在角色上，直接写入 Group 会导致装载失败。
+
+[概念与边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/Group.md) · [字段定义](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L389-L394) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/permission/objects.go) · [示例目录](../README.md)

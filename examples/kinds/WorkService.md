@@ -1,49 +1,43 @@
-# WorkService 示例（最小合法实例·六面体）
+# WorkService · 接入构建平台
 
-来源：scheme.yaml `kind: WorkService` 注册项（global/workservices/<name>/workservice.yaml，作用域=Global）。
+用一个合成示例展示连接、观测、数据、流程、运行和工具六个方面。包名和指标是示意值，需由接入方实际提供。
 
 ```yaml
 apiVersion: core/v1
 kind: WorkService
 metadata:
-  name: gitlab
+  name: build
   scope: global
 spec:
-  category: tool
-  connector:                              # 连接面
-    types: [git]
-    mode: cli                             # cli|http|both（双通道同 op 语义）
-    impl: {kind: tool, ref: ref/tool-gh}
-    download: "pkg://gh"                  # image:// | git:// | pkg://
-    scheme: {ops: [issue.list, issue.comment], params: {}}
-    llmPrompt: "GitHub/GitLab 仓库操作工具。"
-  observation:                            # 观测面（意图；数据在 MetricsInfo）
+  category: developer
+  connector:
+    types: [ci]
+    mode: http
+    impl: {kind: tool, ref: ref/build-client}
+    download: "pkg://build-client"
+    scheme: {ops: [build.status], params: {id: string}}
+    llmPrompt: 根据构建编号查询状态，核对实际提交。
+  observation:
     metrics:
-      - name: issueBacklog
-        query: "issues(state=open)"
-        thresholds: [{op: gt, limit: 50}]
-  data:                                   # 数据面（Ref 解析权威之一）
+      - {name: pendingBuilds, query: count_pending}
+  data:
     entities:
-      - {name: issue, store: ref/gitlab-store, access: api}
+      - {name: build, store: ref/build-store, access: api}
   flows:
-    - {name: issue-fix, stages: [triage, fix, verify]}
-  runtime:                                # 运行状态观测面
+    - {name: inspect-build, stages: [query, compare]}
+  runtime:
     probes:
       - {httpGet: /healthz, period: 60s}
-  tools:                                  # 工具与调用描述面（Ops 描述来源）
-    - op: issue.list
-      params: {state: string}
+  tools:
+    - op: build.status
+      params: {id: string}
       idempotent: true
       undo: none
-      rollback: {policy: never, type: code, description: "只读操作无需回滚"}
-status:
-  conditions: []                          # runtime 面探针回写
+      rollback: {policy: never, type: code, description: 只读查询无需撤销}
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ connector.llmPrompt 缺失——必填（!string），准入拒绝
-# ✗ download 写成裸 URL——形态限 image://|git://|pkg://
-# ✗ rollback.description 缺省——四类回滚方式必须带文档描述
-```
+工具声明与 [ConnectorOps](ConnectorOps.md) 的操作名应当一致。探针通过只说明服务可达，查询结果仍须与目标提交比对。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/workservice.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L133-L159) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/workservice/workservice.go) · [示例目录](../README.md)

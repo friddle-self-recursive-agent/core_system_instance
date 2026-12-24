@@ -1,34 +1,27 @@
-# Proposal 示例（最小合法实例）
+# Proposal · 恢复上一版
 
-来源：scheme.yaml `kind: Proposal` 注册项（支持 YAML frontmatter + Markdown 需求正文）。
+这份提案明确目标、验收条件和可能受影响的行为，提交后仍需走相应审批与执行路径。
 
 ```yaml
 apiVersion: core/v1
 kind: Proposal
 metadata:
-  name: proposal-add-ldap-login
+  name: recover-release
   scope: global
 spec:
-  title: "接入 LDAP 登录"
-  summary: "为用户系统增加 ldap 身份源（UserBinding kind=ldap）"   # 必填
-  acceptance:                              # 可验证条目（Goal.acceptance 同词汇）
-    - ldap-user-system 以 provider 接入
-    - UserBinding dsh-token → ldap 迁移可回退
-  impact: "涉及 user-system builtin 单用户假设；风险=登录链路切换"
+  title: 发布失败时恢复上一版
+  summary: 健康检查失败后恢复已验证版本，并保留操作记录
+  acceptance:
+    - 恢复后原有读取能力通过检查
+    - 同一发布的重复失败信号不会造成重复恢复
+  impact: 涉及发布流程与状态查询
   priority: high
-  proposer: friddle                        # 主体标识（审计回链 apply_log.subject）
-  origin: console
-  status: submitted   # draft|submitted|approved|rejected|landed（闭合集）
-  landing:
-    target: doc
-    ref: systems/builtin/user-system/system.yaml
-    docsUpdate: true                       # 缺省 true——不回写文档不得 landed
+  proposer: release-reviewer
+  status: submitted
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ summary 缺失——必填（批准后随派单载荷交给执行体）
-# ✗ status 写 done——闭合集外形态，checker 拒绝
-# ✗ docsUpdate=false 且想置 landed——不回写文档不得 landed
-```
+删除 summary 会缺少必需字段。收到 approved 后检查派单记录，完成实施后再对照两项验收条件。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/proposal.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L263-L281) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/proposal/watcher.go) · [示例目录](../README.md)

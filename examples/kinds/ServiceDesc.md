@@ -7,12 +7,12 @@ apiVersion: core/v1
 kind: ServiceDesc
 metadata:
   name: deploy-system
-  scope: systems
+  scope: deploy-system
 spec:
   goalRef: ref/goal-deploy-system       # 必填
   descRef: ref/desc-deploy-system       # 必填
   provides:
-    - interface: systems/builtin/deploy/interfaces/deploy
+    - interface: systems/builtin/deploy-system/interfaces/deploy
       version: "1"
       impl: ops                         # builtin=进程内直调 | ops=外部接入实现同一契约
   requires:

@@ -10,7 +10,7 @@ metadata:
   scope: global
 spec:
   run: 42                                 # 幂等锚 verify-report-run42
-  target: "site: console 审计（5 页面）"
+  target: "控制台的两个页面"
   template: verify-report/builtin-verify-report
   pages:
     - route: /overview
@@ -22,11 +22,11 @@ spec:
       findings:
         - dimension: ux
           severity: P1                    # P0|P1|P2 闭合
-          what: "暂停按钮无确认二次提示"
+          what: "点击暂停后没有二次确认"
           evidence: "evidence/workflows-pause.png"
-          designRef: core_system_instance:runtime/workflow.md#审批
+          designRef: ref/pause-confirmation
           acceptance: "高危操作需二次确认"
-  summary: {pages: 5, ok: 4, fail: 1, p0: 0, p1: 1, p2: 0}   # 与 pages 同源计数
+  summary: {pages: 2, ok: 1, fail: 1, p0: 0, p1: 1, p2: 0}   # 与 pages 同源计数
 status: {}
 ```
 

@@ -1,27 +1,22 @@
-# UserBinding 示例（最小合法实例）
+# UserBinding · 绑定复核员的登录身份
 
-来源：scheme.yaml `kind: UserBinding` 注册项。
+用合成的外部标识说明一条单点登录关联。实际身份由接入方核验。
 
 ```yaml
 apiVersion: core/v1
 kind: UserBinding
 metadata:
-  name: binding-dsh-token
+  name: reviewer-sso
   scope: global
 spec:
-  user: user/builtin-user                 # 必填
-  kind: dsh-token                         # dsh-token|ldap|sso|web-session
-  ref: "secret:dsh-gate-token"            # dsh-token=secret: 引用词；凭据零明文
-  boundBy: igniter                        # igniter/console/agent——审计留痕
-status:
-  active: true
-  boundAt: "2000-01-01T00:00:00Z"
-  revokedAt: null                         # 撤销置时间戳，不删行（审计回链）
+  user: user/reviewer
+  kind: sso
+  ref: directory-subject-42
+  boundBy: console
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ 同 user 再建一条 kind=dsh-token——一个渠道一种绑定，显式拒绝
-# ✗ kind: oidc——枚举闭合集外，checker 拒绝
-```
+[用户对象](User.md)保留主体与组。撤销绑定后应检查关联状态，若要结束存量会话，还需复核单独的登录会话记录。
+
+[概念与边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/UserBinding.md) · [字段定义](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L368-L377) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/usersys/usersys.go) · [示例目录](../README.md)

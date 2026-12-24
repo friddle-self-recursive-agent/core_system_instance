@@ -1,36 +1,22 @@
-# ConnectorOps 示例（最小合法实例）
+# ConnectorOps · 只读构建查询
 
-来源：scheme.yaml `kind: ConnectorOps` 注册项。
+查询构建结果只需要 build.status。示例引用 [构建平台](WorkService.md) 和 [只读账号](Provider.md)。
 
 ```yaml
 apiVersion: core/v1
 kind: ConnectorOps
 metadata:
-  name: gitlab-issue-ops
+  name: build-reader
   scope: global
 spec:
-  workservice: workservice/gitlab          # 必填
-  workflow: core-system-developer-loop
-  mode: cli                                # cli|http|both
-  trustLevel: trusted                      # 外部系统显式设 external
-  provider: provider/openai-default
-  llm: {tier: low}                         # 重复性算子用低档模型
-  implements: [systems/builtin/connector/interfaces/git]
-  ops: [issue.list, issue.comment]         # ⊆ WorkService.tools（Lint）
-  flow:
-    nodes:
-      - {name: fetch-issues, unit: connectops, op: issue.list}
-      - {name: triage, unit: agent, provider: provider/openai-default, modelTier: standard,
-         refDocs: [ref/gitlab-playbook], tools: [gh]}
-      - {name: dispatch-fix, unit: service, service: develop-system,
-         contextPassing: {previousRound: true}}
-      - {name: approve, unit: gate}        # gate=控制节点非执行单元
+  workservice: workservice/build
+  mode: http
+  provider: provider/build-reader
+  ops: [build.status]
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ workservice 缺失——必填（!ref），准入拒绝
-# ✗ ops 含 WorkService.tools 未声明的 op——Lint 拒绝
-# ✗ flow 节点缺 name——apply 400（checker）
-```
+核对 workservice 引用、tools 清单、调用实现和有效权限。查询完成但返回 running 时，应继续等待构建结果。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/connector.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L172-L188) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/connectors/opsconnector.go) · [示例目录](../README.md)

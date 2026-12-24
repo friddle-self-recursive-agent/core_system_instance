@@ -7,7 +7,7 @@ apiVersion: core/v1
 kind: Interface
 metadata:
   name: deploy
-  scope: systems/builtin/deploy-system
+  scope: deploy-system
 spec:
   version: "1"                            # name 不变 version 递增；破坏性变更升 major
   semantics: "部署一个 ServiceInstance 到目标环境"
@@ -28,5 +28,5 @@ status: {}                                # 无 Status（P2）；消费对账走
 ```yaml
 # ✗ 契约文件放 global/interfaces/——契约只住 systems/builtin/<s>/interfaces/
 # ✗ 接入方 ops 集少了 interface.ops 里的条目——可多不可少，Lint 对账拒绝
-# ✗ version 缺失——scheme 版本化必填
+# ✗ 未写版本时无法判断消费者要求的版本是否兼容
 ```

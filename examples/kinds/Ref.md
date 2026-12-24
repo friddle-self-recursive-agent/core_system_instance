@@ -1,32 +1,24 @@
-# Ref 示例（最小合法实例）
+# Ref · 定位仓库
 
-来源：scheme.yaml `kind: Ref` 注册项（声明式逻辑引用）。
+该示例供全局代码引用解析器使用。它依赖一份名为 source 的 Provider，连接器为 connectops-onedev，配置包含符合要求的 webBaseUrl 或 baseUrl。
 
 ```yaml
 apiVersion: core/v1
 kind: Ref
 metadata:
-  name: ref-metrics-store
+  name: release-source
   scope: global
 spec:
   resolve:
-    system: ref/system-metrics            # 必填（ref!）
-    type: service                         # code|doc|url|resource|service
-    params: {query: errorRate, window: 5m}
-  purpose: "ServiceInstance metricsInfo.store 权威解析"
-  ttl: 30m
-status:                                   # 解析器回写
-  lastResolution:
-    at: "2000-01-01T00:00:00Z"
-    by: resolver
-    value: "prometheus.prod:9090"
-    cacheTtl: 30m
+    system: developer-system
+    type: code
+    params:
+      providerRef: Provider/global/source
+      project: demo/release
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ resolve.params 里写物理地址 <host>:9090——spec 禁物理地址（解析链 ≤2）
-# ✗ resolve.system 缺失——必填（ref! 后缀，checker）
-# ✗ 无 owner（metadata 缺归属）——owner 必挂（Ref 规则）
-```
+项目名需包含至少两段。检查解析器是否选中了预期的 Provider。取到地址后，仍需指定要验证的提交。
+
+[概念与边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/ref.md) · [字段定义](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L405-L414) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/refresolve/code.go) · [示例目录](../README.md)

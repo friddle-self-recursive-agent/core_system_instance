@@ -1,34 +1,24 @@
-# Provider 示例（最小合法实例）
+# Provider · 构建平台只读账号
 
-来源：scheme.yaml `kind: Provider` 注册项（builtinSet：openai-default）。
+同一个平台可以使用不同账号。示例的 [查询连接器](ConnectorOps.md) 引用这份只读配置。Secret 需另行提供。
 
 ```yaml
 apiVersion: core/v1
 kind: Provider
 metadata:
-  name: openai-default
+  name: build-reader
   scope: global
 spec:
-  kind: openai                            # llm|openai|im|email|cloud|network|generic
+  kind: generic
   trustLevel: trusted
-  auth:                                   # 明文禁——引用式取值四前缀（provider.md 规则 2）
+  auth:
     scheme: bearer
-    account: friddle
-    secret:
-      source: "secret:openai-key"         # secret:|vault:|env:|keychain:
-      rotation: 90d
-  config:
-    baseUrl: https://api.example.com/v1
-    defaultModel: model-standard
-    models: [model-standard, model-small]
-    modelTiers: {low: model-small, standard: model-standard, high: model-standard}
-    taskModelMapping: {triage: model-small}
-  connector: connector-ops/gitlab-issue-ops   # 可为空
+    account: build-reader
+    secret: {source: "secret:build-reader-key"}
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ auth.secret.source 直接写明文 key——明文禁，准入拒绝
-# ✗ secret.source 用裸文件路径——只收 secret:|vault:|env:|keychain: 四前缀
-```
+核对 auth.secret.source 的引用、接入实现及外部账号权限。连接成功后还要检查目标构建的可见性。另见[模型来源配置](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/docs/model-providers.md)。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/provider.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L283-L300) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/cmd/cored/model_pool.go) · [示例目录](../README.md)

@@ -1,36 +1,29 @@
-# Task 示例（最小合法实例）
+# Task · 可调度的一次文档复核
 
-来源：scheme.yaml `kind: Task` 注册项（YAML 与 markdown-frontmatter 双形态）。
+任务声明预计访问的仓库和互斥键。调度演练时可以再加入一个使用相同互斥键的任务。
 
 ```yaml
 apiVersion: core/v1
 kind: Task
 metadata:
-  name: fix-issue-277
+  name: check-release-docs
   scope: global
 spec:
-  title: "修复  设计文档缺口"          # 必填（人话标题）
-  summary: "补齐 missing kind 的设计文档与示例"
-  source: manual                          # proposal|event|drift|manual|loop
-  sourceRef: "Repository/core_system_workservice"
-  scopeRef: systems/develop-system
+  title: 核对发布说明的验收条件
+  summary: 检查发布与恢复步骤是否都有可复验的结果
+  source: manual
+  scopeRef: develop
   touches:
-    repos: [core_design]
-    exclusive: [docs/core_design]
-  priority: normal                        # low|normal|high|critical
-  agent: agent/developer-exec
-  workspace: {mode: worktree, base: main, branch: fix-277}
-  permissionMode: default-dsh-agent/v1
-  limits: {maxConcurrent: 1, timeout: 2h}  # 单任务覆写（只收紧）
-status:
-  phase: queued   # queued|ready|blocked|running|verifying|done|failed|canceled
-  attempts: 0
+    repos: [release-docs]
+    exclusive: [release-docs/verification]
+  priority: normal
+  agent: agent/reviewer
+  workspace: {mode: worktree, base: main, branch: verify-release}
+  limits: {maxConcurrent: 1, timeout: 2h}
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ title 缺失——必填（!string）
-# ✗ dependsOn 未完成即 running——依赖 DAG 未闭合=blocked
-# ✗ limits.maxConcurrent 放大超全局上限——覆写只收紧
-```
+观察两项任务是否被串行安排。再换成不重叠的仓库和互斥键，并检查全局与服务并发上限。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/task-scheduler.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L221-L245) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/scheduler/plan.go) · [示例目录](../README.md)

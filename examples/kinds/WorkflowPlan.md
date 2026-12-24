@@ -1,6 +1,6 @@
-# WorkflowPlan 示例（最小合法实例）
+# WorkflowPlan · 一项修复，一项暂缓
 
-来源：scheme.yaml `kind: WorkflowPlan` 注册项（batch-judge 产出；fanout launcher 读源）。
+假设同一轮复核得到两项发现。用稳定的 key 分开记录处理方向和原因。
 
 ```yaml
 apiVersion: core/v1
@@ -9,29 +9,16 @@ metadata:
   name: plan-run42
   scope: global
 spec:
-  workflow: default-task                  # 产出 workflow 锚名
-  run: 42                                 # 幂等锚 plan-run42
+  run: 42
   node: batch-judge
-  decision: worth_fixing                  # worth_fixing|ignore（分叉边同词汇）
-  summary: "3 个 issue 需修复，1 个重复报告建议 defer"
+  summary: 一个可立即修复，一个等待材料
   items:
-    - key: "277"
-      title: "补齐设计文档缺口"
-      action: fix                         # fix|defer 闭合集
-      reason: "缺 13 个 kind 设计文档，阻塞 designRef 回填"
-      risk: low
-      involved: "Repository/core_system_workservice"   # 子 run 溯源锚
-    - key: "276"
-      title: "SessionLog 重复上报"
-      action: defer
-      reason: "与  迁移重复，待  落地后复验"
-      involved: "Repository/core_system_workservice"
-status: {}
+    - {key: check-recovery, action: fix, reason: 缺少恢复后检查}
+    - {key: measure-delay, action: defer, reason: 缺少时间基线}
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ items[].action: maybe——fix|defer 闭合集外，checker 拒绝
-# ✗ items[].key 缺失——launcher 不可寻址，apply 拒绝
-```
+两行分别为 fix 和 defer。按计划键核对后续处理，不能将暂缓项计入已完成的修复。恢复时还要核对 Run 和已经派发的子项。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/WorkflowPlan.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L454-L464) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/approvaldiff/runner.go) · [示例目录](../README.md)

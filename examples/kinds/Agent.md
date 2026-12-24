@@ -14,12 +14,12 @@ spec:
   defaultProvider: provider/openai-default
   globalRuleRefs: [rule/rule_eng, rule/rule_doc, rule/rule_ux, rule/rule_ctx, rule/rule_pub]
   connectorOps:
-    - {ops: connector-ops/gitlab, as: git}
+    - {ops: connector-ops/build-reader, as: build}
   providers: [provider/openai-default]
   docsPolicy:
     read: ["systems/**"]
     onDemand: true
-  eventScopes: ["systems/deploy-system/**"]   # soft 域路由过滤；hard 域 AgentScopeGate 强制
+  eventScopes: ["develop/**"]   # soft 域路由过滤；hard 域 AgentScopeGate 强制
   retry:
     maxAttempts: 3
     backoff: 30s

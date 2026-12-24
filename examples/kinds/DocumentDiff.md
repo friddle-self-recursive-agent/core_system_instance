@@ -1,28 +1,22 @@
-# DocumentDiff 示例（最小合法实例）
+# DocumentDiff · 审查恢复检查的改动
 
-来源：scheme.yaml `kind: DocumentDiff` 注册项。
+下面是一份生成的待审说明示例。目标和运行标识用于回到实际差异。
 
 ```yaml
 apiVersion: core/v1
 kind: DocumentDiff
 metadata:
-  name: docdiff-run42-system-yaml
+  name: review-recovery-42
   scope: global
 spec:
-  target: ServiceDesc/systems/deploy-system/system.yaml   # 必填：审批对象键
-  run: 42                                 # 触发 run 序号
-  agent: ops_core_inner_agent             # 缺省同款判决小 agent
-  provider: provider/openai-default       # low 档模型
-  changed: "+18/-6 行；新增 1 个 kind 注册"
-  verdict: >-                             # 人话判决正文（非裸 diff 原文）
-    本次改动为 deploy-system 增加一个 rollback 声明：
-    影响面限于部署步骤失败链；风险低；建议批准。
-status: {}
+  target: ServiceDesc/delivery/release
+  run: 42
+  changed: 删除一项发布前检查
+  verdict: 移除回滚证据要求可能放行未验证版本，建议补充等价检查后再审。
 ```
 
-## 反例
+## 核对结果
 
-```yaml
-# ✗ target 缺失——必填，apply 400
-# ✗ verdict 内嵌百行 diff 原文——原文留痕归 SessionLog，判决是人话整理
-```
+检查 target 指向的对象与运行是否匹配。verdict 表示审查意见，正式的批准或拒绝应另查本次审批记录。
+
+[概念和边界](https://github.com/friddle-self-recursive-agent/core_system/blob/main/concepts/DocumentDiff.md) · [字段声明](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/setup/default_scheme.yaml#L442-L453) · [实现](https://github.com/friddle-self-recursive-agent/core_system_workservice/blob/master/internal/approvaldiff/approvaldiff.go) · [示例目录](../README.md)
