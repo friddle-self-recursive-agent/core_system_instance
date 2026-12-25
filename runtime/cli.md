@@ -17,12 +17,12 @@ CLI 是 console/桌面功能的**同源投影**：桌面能看的、能提交的
 
 ## 2. 边界
 
-**是**：读面命令（report/status/get/workflows/runs/events/approvals/inbox/wakes/dispatches/sessions/proposals）、写面命令（apply/event publish/tick/loop）、自动化入口（`--json` + exit code）。
+**是**：读面命令（report/status/get/workflows/runs/events/approvals/inbox/wakes/dispatches/sessions/proposals）、写面命令（apply/design-apply/event publish/tick/loop）、自动化入口（`--json` + exit code）。
 
 **不是**：
 
 - 不是聊天 UI：会话/对话仍回 console（dsh 宿主）；CLI v1 只读会话状态与打印入口；
-- 不是新写路径：写命令只走 `POST /v1/apply` 与 `POST /v1/events`，与桌面同一条权限/准入/事件链；
+- 不是新写路径：写命令只走 `POST /v1/apply`、`POST /v1/design-docs/apply` 与 `POST /v1/events`，与桌面同一条权限/准入/事件链；
 - 不是绕过审批：批准/驳回仍是既有审批动作（v1 只读账面，动作命令下一段）；
 - 不是直接操作运行时：不杀进程、不改文件、不拼 shell 命令；
 - 不是密钥出口：不打印 secret 值（`/v1/secrets` 只出名称）。
@@ -40,6 +40,7 @@ CLI 是 console/桌面功能的**同源投影**：桌面能看的、能提交的
 | 连接 | `corectl get WorkService|ConnectorOps|Provider` | `GET /v1/objects/{kind}` |
 | 会话 | `corectl sessions` / `wakes` | `GET /v1/sessions` / `/v1/agents/wakes` |
 | 文档编辑（Apply） | `corectl apply -f <file> [--dry-run]` | `POST /v1/apply`（唯一写入口） |
+| 设计文档同步 | `corectl design-apply --path <仓内路径> [--dry-run]` | `GET /v1/design-docs/{repo}/{path}` 取基线，`POST /v1/design-docs/apply` 提交 |
 | 自循环点火 | `corectl loop` | `POST /v1/events` type=`LoopRequested` |
 
 - 全局：`--server`（缺省 `CORED_ADDR` → `~/.dsh/cored.addr`）、`--subject`、`--role/--group`、`--json`、`--timeout`。
@@ -91,7 +92,7 @@ corectl loop
 ## 7. 设计规则
 
 1. **同源**：每个命令必须映射既有读面或写面；CLI 无独立状态、无第二套 API/DB。
-2. **写面唯一**：写命令只走 `POST /v1/apply` 与 `POST /v1/events`（secrets 走既有门控面）；禁止直连 DB/文件/进程。
+2. **写面唯一**：写命令只走 `POST /v1/apply`、`POST /v1/design-docs/apply` 与 `POST /v1/events`（secrets 走既有门控面）；禁止直连 DB/文件/进程。
 3. **主体一致**：请求级主体与桌面同口径；缺省 admin 仅部署侧便利，可覆写为受限 role。
 4. **事件点火**：自循环唯一触发=`LoopRequested` 事件；外部 ignite 脚本在桥验收后退役，不得与事件点火并行。
 5. **单飞与去重**：同一 host/profile 已有 loop 会话=不重复启动，但事件**挂起 pending**（持久化、同因合并），循环退出后自动启动；事件 dedupKey 由调用方提供（缺省 CLI 时间戳）。
@@ -136,3 +137,50 @@ pull --ff-only → build（-ldflags 带 commit 戳）→ md5 比对 → 替换�
 - **失败显式**：`pull` 只快进，分叉=失败退出（不 merge/reset）；构建/替换部署失败保留现版；探针失败=unverified，不谎称上线。
 - **执行闸**：参考实现 `core_system_workservice/deploy/selfupdate_core.sh` 默认 dry-run（只把将执行的动作写进审计账）；只有部署侧显式 `SELFUPDATE_APPLY=1` 才真实替换部署并 restart。设计仓/单测机不置该变量——本文档只声明面，不在本机执行 restart。
 - **可对账**：七步各自一行审计账（pull/build/md5+swap/restart/probe/trail），与 ServiceInstance.status 回写 + event_log 同口径。
+
+## 12. 设计文档同步与拉取
+
+设计文档走[查询与写入边界](cored-bridge.md#设计文档面)的设计文档面。`corectl get` 与 `cat` 只访问对象面，`DesignDoc` 不是注册的对象类型，读不到设计文档。命令行对设计文档只有一个写命令，读取使用同一 HTTP 读面。
+
+| 动作 | 命令 | 底层 |
+| --- | --- | --- |
+| 把本地文档提交到设计仓 | `corectl design-apply --path <仓内路径> [--repo <仓>] [--dir <本地仓目录>] [--dry-run]` | 先 `GET /v1/design-docs/{repo}/{path}` 取基线，再 `POST /v1/design-docs/apply` |
+| 读取文档 | `curl` 加 `jq`，见下文 | `GET /v1/design-docs` 与 `GET /v1/design-docs/{repo}/{path}` |
+
+### 同步
+
+- `--path` 是仓内相对路径，必填。`--repo` 缺省时取 `--dir` 的 origin 远端仓名，取不到时用目录名。源文件缺省为 `<dir>/<path>`，可用 `-f` 另行指定。
+- 基线由 `--base-sha` 给出。缺省先读取远端当前的 `sha`，文档不存在时按新建处理。远端已变化时提交返回 409，重新读取正文后再改。
+- `--dry-run` 只做准入检查，不写入。请求体上限 4 MiB。
+- 变更来源随请求提交。`--from-git` 缺省开启，从该文件最近一次提交信息里提取 `core/trigger-*`。`--commit` 指定其他提交，`--trigger-run`、`--trigger-event`、`--trigger-issue`、`--trigger-kind`、`--lesson-repeat` 直接给出。命令行给出的值优先于侧车和正文里的同名标签。
+- 退出码为 0、1、2，分别表示成功、请求失败和用法错误。请求失败时 stderr 是 `HTTP <状态码>: <响应体>`。`--json` 输出紧凑 JSON。
+- `corectl publish` 是另一条通路。它把本地文档对齐到 GitHub 仓库并回读校验，不写 cored。
+
+### 拉取
+
+读面不提供打包下载，按清单翻页后逐篇读取。地址由 `--server` 或 `CORED_ADDR` 给出。实例启用鉴权时用 `--token` 携带令牌，缺省读环境变量 `CORED_TOKEN`，命令行以 Bearer 头发送。
+
+```bash
+# 一篇文档的正文
+curl -fsS -H "Authorization: Bearer $CORED_TOKEN" "$CORED_ADDR/v1/design-docs/<repo>/<path>.md" | jq -j '.content'
+```
+
+```bash
+# 一个仓的全部文档落到当前目录
+set -o pipefail
+REPO=<repo>; mkdir -p "$REPO"; cursor=
+while :; do
+  page=$(curl -fsS -H "Authorization: Bearer $CORED_TOKEN" "$CORED_ADDR/v1/design-docs?repo=$REPO&limit=100${cursor:+&cursor=$cursor}")
+  printf '%s' "$page" | jq -r '.items[].path' | while IFS= read -r p; do
+    case "$p" in /*|../*|*/../*|*/..) continue ;; esac      # 只接受仓内相对路径
+    enc=$(printf '%s' "$p" | jq -sRr @uri | sed 's#%2F#/#g')   # 逐段转义，保留路径分隔符
+    mkdir -p "$REPO/$(dirname "$p")"
+    curl -fsS -H "Authorization: Bearer $CORED_TOKEN" "$CORED_ADDR/v1/design-docs/$REPO/$enc" \
+      | jq -j '.content' > "$REPO/$p" || { rm -f "$REPO/$p"; echo "读取失败: $p" >&2; }   # -j 原样输出；-r 会多一个换行
+  done
+  [ "$(printf '%s' "$page" | jq -r '.hasMore')" = true ] || break
+  cursor=$(printf '%s' "$page" | jq -r '.nextCursor')
+done
+```
+
+`jq -j` 原样输出正文。换成 `-r` 会在末尾多出一个换行，字节数与 `bytes` 对不上。翻页时保持筛选参数不变，游标与筛选绑定。落盘后把文件与清单里的 `sha` 比较，核对是否完整。
