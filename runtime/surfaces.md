@@ -17,8 +17,9 @@ Surface 是运行时记录，不写入文档库。公共投影包含 id、kind�
 | GET /v1/surfaces | 列出可见界面（过滤 run/sessionId/connector/state/kind） |
 | GET /v1/surfaces/{id} | 读取公共投影（不含目标地址/token） |
 | POST /v1/surfaces/{id}/attach | 打开前确保宿主就绪，签发 viewer 票据与路径（mode=control\|observe） |
-| GET /v1/surfaces/{id}/stream | 终端 WebSocket（binary=终端数据/输入，text=JSON resize）；需要 ticket |
-| /v1/surfaces/{id}/proxy/* | web 界面受控代理（HTTP 与 subresource；ticket 查询参数或路径限定 Cookie） |
+| GET /v1/surfaces/{id}/stream | 终端/屏幕 WebSocket；终端 binary=终端数据/输入、text=JSON resize；屏幕 binary=帧封装、text=JSON input 事件 |
+| /v1/surfaces/{id}/proxy/* | web 界面受控代理（HTTP、子资源与 WebSocket 升级；ticket 查询参数或路径限定 Cookie） |
+| /v1/surfaces/{id}/artifact/ | 文档/模型文件流（ticket 查询参数或路径限定 Cookie；Content-Type 来自宿主） |
 | POST /v1/surfaces/{id}/control | take / release / pause / resume 控制权 |
 | POST /v1/surfaces/{id}/close | 关闭界面并释放宿主资源 |
 | GET /v1/surfaces/{id}/open | link 界面受控 302 跳转（策略复检、no-store、no-referrer） |
@@ -39,6 +40,8 @@ ConnectorOps 的 `spec.surfaces` 显式列出 kind/adapter/entry/capabilities/pe
 
 默认策略：卡片优先、需要用户点击；外部链接只允许 https（可配置），拒绝内嵌凭据与私有/回环地址；网页代理目标限制为宿主回环或声明入口；票据绑定用户、界面与模式并有有效期；只读票据的输入在服务端丢弃；认证类界面 `userOnly`。公开读面与日志不得出现远端地址、token 与票据。
 
+策略来自 Scheme `spec.runtime.surfaces`，Surface Manager 每次受理/attach 现读（热刷新）：`enabled`、`ttl`、`ticketTTL`、`maxActivePerRun`、`singleController`、`allowTakeover`、`allowedKinds`、`open.{default,autoPopup,requireUserGesture,allowedExternalSchemes,allowOrigins,blockPrivateNetwork,displayDestination}`、`trust.externalConnector.autoPopup`。其中标量叶子列入 `/v1/scheme/tunable`（控制台「运行配置」的「远程界面」组）；`externalConnector.autoPopup` 默认 false，外部连接器始终需用户点击/卡片。
+
 ## SBP v1
 
 一种协议两种承载：反向模式为 Host Bridge 出站 WebSocket（binary 消息）；Pull 模式为 `connectops-surface-bridge --stdio` 的 stdin/stdout。首帧为 JSON `hello`（protocol、host{connector,provider,revision}、adapters、limits），服务端回 `hello.ack`。
@@ -50,7 +53,12 @@ ConnectorOps 的 `spec.surfaces` 显式列出 kind/adapter/entry/capabilities/pe
 - `DATA(4)`：绑定 streamId 的负载。pty 为原始字节（双向）；http 为请求/响应 body 块；屏幕/文件等按 profile 定义。
 - `END(5)`：半关闭流（JSON `{code,message}`）；http 请求无 body 也发送 END 结束输入。
 
-profile：`pty`（终端）、`http`（每请求一 stream）、`ws`、`frames`、`webrtc`、`rfb`、`file`。HTTP 代理以 `http.req` 开始一个 stream，Host Bridge 适配器回 `http.resp` + DATA + END；并发请求各自占用 streamId。单帧上限 1 MiB、每宿主流数量上限由 hello 协商；慢宿主/慢浏览器不得阻塞其他流。
+profile：`pty`（终端）、`http`（每请求一 stream）、`ws`（WebSocket 原始字节隧道）、`frames`（屏幕帧）、`file`（文档/模型 artifact）、`webrtc`/`rfb`（预留）。HTTP 代理以 `http.req` 开始一个 stream，Host Bridge 适配器回 `http.resp` + DATA + END；并发请求各自占用 streamId。单帧上限 1 MiB、每宿主流数量上限由 hello 协商；慢宿主/慢浏览器不得阻塞其他流。
+
+扩展流：
+- **WebSocket 代理**：浏览器请求 `/v1/surfaces/{id}/proxy/*` 携带 `Upgrade: websocket` 时，Bridge 发送 `ws.open {streamId, surfaceId, path, headers}`；Host 适配器连接宿主回环目标并透传升级请求（`Origin` 改写为目标源），回 `ws.opened {status, headers}` 后两端以 DATA 帧双向转发原始字节；Bridge 用 `http.Hijacker` 把 101 响应写回浏览器并直通连接。非 101 状态原样回写并关闭。
+- **屏幕帧**：Host `ScreenAdapter` 按请求 `{capture, input?, intervalMs?}` 周期运行捕获命令（stdout 输出一张 PNG/JPEG），封装为 `[codec:1][width:u32][height:u32][imageBytes]`（大端；codec 1=png, 2=jpeg）经 `frames` stream 的 DATA 帧推送；`input` 命令 stdin 接收每行一条 JSON 输入事件（pointer/key/text/wheel）。只读票据的 input 在服务端被拒绝。
+- **文档/模型 artifact**：Host `DocumentAdapter`/`ModelAdapter` 接收 `{path, name?, command?, format?}`（绝对路径；可选转换命令以 `SURFACE_INPUT` 与 `SURFACE_OUTPUT_DIR` 环境变量运行，产出文件取输出目录首个文件）。`artifact.req {path}` → `artifact.resp {status, headers}` + DATA + END。控制台文档渲染 PDF/HTML（HTML sandbox）/图片/文本，其余格式提示下载；模型渲染支持 OBJ、ASCII/二进制 STL、GLB 与内嵌 GLB 的 glTF。
 
 ## Host Bridge
 
@@ -58,7 +66,8 @@ profile：`pty`（终端）、`http`（每请求一 stream）、`ws`、`frames`�
 
 - `--connect <cored-url> --token <token>`：向 `POST /v1/surface-hosts/register` 登记后连接 `/connect`，断线指数退避重连并重新登记。
 - `--stdio`：走 Pull 模式（stdin/stdout 只承载 SBP 帧，日志走 stderr）。
-- 适配器：`pty`（`--pty-command`、`--allow-command`、`--cwd`，通过伪终端运行进程并支持 resize/多 viewer 广播）与 `web`（`--web-target name=url`，只允许回环 http(s) 目标）。未加载的 kind 在 `surface.open` 时返回 `unsupported_kind`。
+- 适配器：`pty`（`--pty-command`、`--allow-command`、`--cwd`）、`web`（`--web-target name=url`；仅允许回环 http(s) 目标，支持 HTTP 与 WebSocket 升级）、`screen`（`capture` 图像帧与 `input` 事件注入）、`document`/`model`（`--artifact-root` 限定允许目录；文件或转换命令产出）。未加载或未声明的 kind 返回 `unsupported_kind`。
+- **Pull 自动拉起**：优先匹配在线的反向 Host Bridge；否则 cored 经 ConnectorOps 机器通道（`machineRuntimeChannel` + `SSHCLIChannel.Stdio`，或本机进程）启动 `<surfaceBridgeBinary> --stdio --connector <name> --provider <provider> --revision <rv>`，读取 hello 后按同一 SBP 服务。二进制取 ConnectorOps `spec.config.surfaceBridgeBinary`，其次 `config.binary` 含 `surface-bridge` 时复用，否则缺省 `connectops-surface-bridge`。同一 `(connector, provider)` 复用已有 Pull 宿主连接，断开后下次请求重新拉起。
 
 Host Bridge 不做策略裁决；open/close/input 由 Surface Bridge 下发。断线时 Surface Manager 标记该连接器/机器的活动界面 `unavailable/host_offline`，旧流关闭且不静默拼接。
 
