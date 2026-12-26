@@ -38,3 +38,5 @@
 - 来自会话回答的写入带 `fromAnswer`，须同时带 `refCheck` 并声明已比对且无冲突，否则 409。会话策略要求确认时须带 `designConfirmed`。正文 frontmatter 里的文档引用不符合 Scheme 时返回 422。
 - `triggerRun`、`triggerEvent`、`triggerIssue` 记录变更来源，写入审计行和侧车的 `metadata.labels`。
 - 读面不提供打包下载。取整仓文档时按清单逐篇读取，命令行示例见 [CLI](cli.md) 第 12 节。
+
+远程界面使用 `/v1/surfaces`、`/v1/surface-hosts` 与 `/v1/surfaces/requests` 接口，宿主凭据为 `CORE_SYSTEM_SURFACE_HOST_TOKEN`；帧协议与验收见[远程界面与桥接协议](surfaces.md)。
